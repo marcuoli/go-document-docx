@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Allow an imported final page to use a dedicated section with blank running headers and footers (#67).
+
 ## 0.17.1
 
 - Update the SVG renderer to okage v0.23.0 and reverify the Go 1.27.3 source boundary and Go 1.27.4 build requirement (#65).

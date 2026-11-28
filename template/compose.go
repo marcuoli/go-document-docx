@@ -32,6 +32,9 @@ type ComposeOptions struct {
 	// formatting properties. Text, runs, bookmarks, drawings and explicit page or
 	// section properties remain. Existing Compose calls retain all spacing.
 	TrimTrailingSpacing bool
+	// OmitClosingRunningBands puts the imported body in a new section with
+	// blank headers and footers. The main body and its running bands remain.
+	OmitClosingRunningBands bool
 }
 
 // ComposeWithOptions has Compose's ownership and import restrictions, with
@@ -248,26 +251,33 @@ func ComposeWithOptions(ctx context.Context, main, closing []byte, options Compo
 	if section := opc.Child(body, opc.Word, "sectPr"); section != nil {
 		position = section.Index()
 	}
-	// Keep pagination on the imported paragraph. A standalone break run may
-	// itself wrap past a page-filling table and then create an empty page.
-	var page *etree.Element
-	if len(content) > 0 && content[0].NamespaceURI() == opc.Word && content[0].Tag == "p" {
-		page = content[0]
+	if options.OmitClosingRunningBands {
+		if err := separateClosingSection(dest, body, opc.Child(body, opc.Word, "sectPr"), relations, prefix); err != nil {
+			return nil, err
+		}
+		position = opc.Child(body, opc.Word, "sectPr").Index()
 	} else {
-		// Table-first bodies need a minimal boundary paragraph; it starts on
-		// the next page rather than consuming room on the preceding page.
-		page = etree.NewElement("w:p")
-		page.CreateAttr("xmlns:w", opc.Word)
-		props := opc.Properties(page, "pPr")
-		spacing := opc.Ordered(props, "spacing", opc.ParagraphOrder)
-		spacing.CreateAttr("w:before", "0")
-		spacing.CreateAttr("w:after", "0")
-		spacing.CreateAttr("w:line", "1")
-		spacing.CreateAttr("w:lineRule", "exact")
-		body.InsertChildAt(position, page)
-		position++
+		// Keep pagination on the imported paragraph. A standalone break run may
+		// itself wrap past a page-filling table and then create an empty page.
+		var page *etree.Element
+		if len(content) > 0 && content[0].NamespaceURI() == opc.Word && content[0].Tag == "p" {
+			page = content[0]
+		} else {
+			// Table-first bodies need a minimal boundary paragraph; it starts on
+			// the next page rather than consuming room on the preceding page.
+			page = etree.NewElement("w:p")
+			page.CreateAttr("xmlns:w", opc.Word)
+			props := opc.Properties(page, "pPr")
+			spacing := opc.Ordered(props, "spacing", opc.ParagraphOrder)
+			spacing.CreateAttr("w:before", "0")
+			spacing.CreateAttr("w:after", "0")
+			spacing.CreateAttr("w:line", "1")
+			spacing.CreateAttr("w:lineRule", "exact")
+			body.InsertChildAt(position, page)
+			position++
+		}
+		opc.SetAttr(opc.Ordered(opc.Properties(page, "pPr"), "pageBreakBefore", opc.ParagraphOrder), opc.Word, "val", "1")
 	}
-	opc.SetAttr(opc.Ordered(opc.Properties(page, "pPr"), "pageBreakBefore", opc.ParagraphOrder), opc.Word, "val", "1")
 	for _, child := range content {
 		body.InsertChildAt(position, child)
 		position++
@@ -311,6 +321,11 @@ func referenceField(text string) bool {
 // leave imported elements or attributes with unbound or rebound prefixes.
 func inherited(e, root *etree.Element) *etree.Element {
 	out := e.Copy()
+	inheritNamespaceBindings(out, e)
+	return out
+}
+
+func inheritNamespaceBindings(out, e *etree.Element) {
 	for ancestor := e; ancestor != nil; ancestor = ancestor.Parent() {
 		for _, a := range ancestor.Attr {
 			if a.Space == "xmlns" || a.Space == "" && a.Key == "xmlns" {
@@ -324,7 +339,6 @@ func inherited(e, root *etree.Element) *etree.Element {
 			}
 		}
 	}
-	return out
 }
 func all(root *etree.Element) []*etree.Element {
 	out := []*etree.Element{}
