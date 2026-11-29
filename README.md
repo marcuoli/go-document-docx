@@ -14,7 +14,7 @@ Reusable Go Word documents with configurable report defaults and atomic publicat
 
 **Module/build requirement: Go 1.27.4.** The canonical `go.mod`, validation scripts
 and CI select this current stable release, checked against the official Go feed
-and release history on 2026-11-27.
+and release history on 2026-11-28.
 
 **Verified source compatibility with the selected dependencies: Go 1.27.3.**
 An isolated copy with only its `go` directive lowered passed tests,
@@ -24,7 +24,7 @@ on Windows. The source, dependency versions, and checksums matched the
 shipping build inputs.
 
 Go 1.27.2 rejected the selected dependency graph because `go-atomicfile` v0.1.1
-requires Go 1.27.3. Okage v0.23.0 declares the same requirement. Mingo v0.19.0
+requires Go 1.27.3. Okage v0.24.2 declares the same requirement. Mingo v0.19.0
 corroborated the Go 1.27 dependency requirement on both platforms. The
 source uses the non-type `new` argument introduced in Go 1.26. Installing
 the published module requires Go 1.27.4 as declared in its manifest.

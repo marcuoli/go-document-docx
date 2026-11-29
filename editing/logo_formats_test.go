@@ -120,6 +120,7 @@ func TestLogoSVGUsesTransparentViewport(t *testing.T) {
 
 func TestLogoRejectsUnsupportedAndInvalidSVG(t *testing.T) {
 	for _, body := range []string{
+		`<svg viewBox="0 0 100 40"><path d="M10 20H90" pathLength="20" fill="none" stroke="black" stroke-dasharray="5 5"/></svg>`,
 		"<svg viewBox=\"0 0 10 10\"><image href=\"https://example.invalid/logo.png\"/></svg>",
 		`<svg viewBox="0 0 10 10"><style>path {stroke-dasharray: .001 .001}</style><path fill="none" stroke="black" d="M0 0L10 10"/></svg>`,
 		"<svg viewBox=\"0 0 10 10\"><script>document.write('x')</script></svg>",
