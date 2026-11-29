@@ -2,14 +2,15 @@
 
 ## Current build selection
 
-Refreshed on 2026-11-27 against the official Go feed, release history and
+Refreshed on 2026-11-28 against the official Go feed, release history and
 upstream stable tags. The module, validation scripts and CI require Go 1.27.4.
 Validation uses the standalone govulncheck v1.10.0.
 
 The direct library releases are etree v1.8.1, go-ole v1.3.0, go-atomicfile
-v0.1.1, docxgo/v2 v2.16.0, okage v0.23.0, x/image v0.48.0, and x/net v0.63.0.
-The SVG renderer update passed the existing artwork admission and rendering
-tests. The docxgo provenance and minimal-template qualification below still apply.
+v0.1.1, docxgo/v2 v2.16.0, okage v0.24.2, x/image v0.48.0, and x/net v0.63.0.
+The SVG renderer update passed artwork rendering and admission, including
+rejection of a dashed path with a calibrated length. The docxgo provenance
+and minimal-template qualification below still apply.
 
 The selected graph also uses x/crypto v0.59.0, x/mod v0.43.0, x/sync v0.25.0,
 x/sys v0.50.0, x/term v0.48.0, x/text v0.44.0, x/tools v0.53.0,
@@ -60,7 +61,7 @@ on v0.7.1 and the audit-remediation candidate (#40).
 
 Retain the official release and upstream-only policy. A diagnostic package
 with declarations added is evidence only, not a production dependency workaround.
-The 2026-11-27 official tag and module checks still select v2.16.0.
+The 2026-11-28 official tag and module checks still select v2.16.0.
 Recheck official releases or supported public configuration before the next
 module publication, then qualify editing.New and minimal Open/Render directly
 in Word without repair. Complete caller-supplied Word templates are qualified
