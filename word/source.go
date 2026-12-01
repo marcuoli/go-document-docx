@@ -26,6 +26,8 @@ type Options struct {
 // WithUpdatedFields wraps source without modifying it. On Write it stages a DOCX,
 // updates existing TOCs and caption indexes with Word, repaginates, refreshes page
 // numbers and saves before forwarding bytes. It never creates a missing TOC.
+// Word can disconnect while closing its staged document after saving. The
+// wrapper accepts that isolated Close failure only after validating the DOCX.
 // Use publication.Save to preserve the destination when post-processing fails.
 // Word requires Windows and an interactive user profile with Word configured.
 // Calls are serialized in this process. Context is checked between synchronous
@@ -58,7 +60,7 @@ func (s updatedSource) Write(ctx context.Context, w io.Writer) (returnedErr erro
 		if !closed {
 			returnedErr = errors.Join(returnedErr, f.Close())
 		}
-		if err := os.Remove(f.Name()); err != nil && !os.IsNotExist(err) {
+		if err := retryWordSharingViolation(func() error { return os.Remove(f.Name()) }); err != nil && !os.IsNotExist(err) {
 			returnedErr = errors.Join(returnedErr, err)
 		}
 	}()

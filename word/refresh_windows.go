@@ -31,7 +31,9 @@ func refreshFile(ctx context.Context, path string) error {
 		// Updating arbitrary fields could fetch external content or replace
 		// caller-supplied values. Refresh TOCs and caption indexes only.
 		return invoke(doc, "Save")
-	}, nil)
+	}, func() error {
+		return retryWordSharingViolation(func() error { return checkSavedWordDOCX(ctx, path) })
+	})
 }
 
 func exportPDFFile(ctx context.Context, input, output string, removeScreenTips bool) error {
@@ -56,16 +58,19 @@ func exportPDFFile(ctx context.Context, input, output string, removeScreenTips b
 		return invoke(doc, "ExportAsFixedFormat", output, formatPDF, false,
 			optimizeForPrint, allPages, int32(1), int32(1), documentContent,
 			false, true, headingBookmarks, true, true, false)
-	}, func(err error) error { return reconcilePDFClose(output, err) })
+	}, func() error { return checkCompletedWordPDF(output) })
 }
 
-func withDocument(ctx context.Context, path string, readOnly bool, operation func(*ole.IDispatch) error, reconcileClose func(error) error) (returnedErr error) {
+func withDocument(ctx context.Context, path string, readOnly bool, operation func(*ole.IDispatch) error, checkSavedOutput func() error) (returnedErr error) {
 	select {
 	case wordGate <- struct{}{}:
 		defer func() { <-wordGate }()
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+	var closeErr error
+	// Verify any completed output after releasing the document and application.
+	defer func() { returnedErr = finishWordDocument(returnedErr, closeErr, checkSavedOutput) }()
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	if err := ole.CoInitializeEx(0, ole.COINIT_APARTMENTTHREADED); err != nil {
@@ -146,13 +151,7 @@ func withDocument(ctx context.Context, path string, readOnly bool, operation fun
 		return err
 	}
 	defer doc.Release()
-	defer func() {
-		closeErr := invoke(doc, "Close", 0)
-		if returnedErr == nil && closeErr != nil && reconcileClose != nil {
-			closeErr = reconcileClose(closeErr)
-		}
-		returnedErr = errors.Join(returnedErr, closeErr)
-	}()
+	defer func() { closeErr = invoke(doc, "Close", 0) }()
 	if err := ctx.Err(); err != nil {
 		return err
 	}

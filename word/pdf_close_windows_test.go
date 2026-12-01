@@ -49,9 +49,9 @@ func TestReconcilePDFClose(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			err := reconcilePDFClose(path, tc.err)
+			err := finishWordDocument(nil, tc.err, func() error { return checkCompletedWordPDF(path) })
 			if tc.wantErr && !errors.Is(err, tc.err) || !tc.wantErr && err != nil {
-				t.Fatalf("reconcilePDFClose = %v, want original failure = %t", err, tc.wantErr)
+				t.Fatalf("finishWordDocument = %v, want original failure = %t", err, tc.wantErr)
 			}
 		})
 	}
@@ -81,7 +81,7 @@ func TestRemovePDFStageWaitsForSharingViolation(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	time.AfterFunc(75*time.Millisecond, func() { done <- syscall.CloseHandle(handle) })
-	err = removePDFStage(dir)
+	err = retryWordSharingViolation(func() error { return os.RemoveAll(dir) })
 	if closeErr := <-done; err != nil || closeErr != nil {
 		t.Fatal(err, closeErr)
 	}

@@ -2,10 +2,7 @@
 
 package word
 
-import (
-	"context"
-	"os"
-)
+import "context"
 
 func refreshFile(ctx context.Context, _ string) error {
 	if err := ctx.Err(); err != nil {
@@ -18,6 +15,4 @@ func exportPDFFile(ctx context.Context, _, _ string, _ bool) error {
 	return refreshFile(ctx, "")
 }
 
-func removePDFStage(path string) error {
-	return os.RemoveAll(path)
-}
+func retryWordSharingViolation(action func() error) error { return action() }

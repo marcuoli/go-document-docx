@@ -18,14 +18,16 @@ import (
 )
 
 // Word, Relations, Office and Types are the namespaces used by admitted DOCX parts.
-// MaxPackage and MaxPart bound uncompressed package and individual part bytes.
+// MaxCompressed, MaxPackage and MaxPart bound compressed package, uncompressed
+// package and individual part bytes, respectively.
 const (
-	Word       = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-	Relations  = "http://schemas.openxmlformats.org/package/2006/relationships"
-	Office     = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-	Types      = "http://schemas.openxmlformats.org/package/2006/content-types"
-	MaxPackage = 256 << 20
-	MaxPart    = 128 << 20
+	Word          = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+	Relations     = "http://schemas.openxmlformats.org/package/2006/relationships"
+	Office        = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+	Types         = "http://schemas.openxmlformats.org/package/2006/content-types"
+	MaxCompressed = 64 << 20
+	MaxPackage    = 256 << 20
+	MaxPart       = 128 << 20
 )
 
 // Package owns uncompressed parts. Callers must use it serially.
@@ -36,7 +38,7 @@ func Read(ctx context.Context, data []byte) (*Package, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if len(data) > 64<<20 {
+	if len(data) > MaxCompressed {
 		return nil, fmt.Errorf("compressed document exceeds 64 MiB")
 	}
 	z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
@@ -159,7 +161,7 @@ func (p *Package) Write(ctx context.Context, w io.Writer) error {
 		names = append(names, name)
 	}
 	slices.Sort(names)
-	z := zip.NewWriter(Limited(ctx, w, 64<<20))
+	z := zip.NewWriter(Limited(ctx, w, MaxCompressed))
 	for _, name := range names {
 		if err := ctx.Err(); err != nil {
 			return errors.Join(err, z.Close())
