@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Recover a verified saved DOCX when Word disconnects during Close, and retry transient sharing violations when removing the owned stage (#71).
+
 ## 0.18.1
 
 - Update the SVG renderer to okage v0.24.2 and reverify the Go 1.27.3 source boundary (#69).

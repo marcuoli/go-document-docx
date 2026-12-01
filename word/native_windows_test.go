@@ -75,6 +75,9 @@ func TestNativeWordPopulatesTOC(t *testing.T) {
 	if err != nil || !receipt.Installed {
 		t.Fatal(receipt, err)
 	}
+	if err := checkSavedWordDOCX(t.Context(), path); err != nil {
+		t.Fatal(err)
+	}
 	result, err := zip.OpenReader(path)
 	if err != nil {
 		t.Fatal(err)
