@@ -46,7 +46,7 @@ func TestGeneratedPropertyOrdering(t *testing.T) {
 	}
 	var b strings.Builder
 	bookmarkID := bookmarkState{}
-	if err := writeTable(context.Background(), &b, Table{Headers: []string{"field"}, Widths: []int{1000}}, d.options, true, false, &bookmarkID); err != nil {
+	if err := d.writeTable(context.Background(), &b, block{table: &Table{Headers: []string{"field"}, Widths: []int{1000}}}, true, &bookmarkID); err != nil {
 		t.Fatal(err)
 	}
 	x := b.String()

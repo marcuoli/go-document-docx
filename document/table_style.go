@@ -20,6 +20,15 @@ type TableStyle struct {
 	GridBorders                             bool
 }
 
+// UseUniformTableHeaders opts the document into the normal TableHeader
+// paragraph style, configured header palette and Options.TableSize across all
+// generated tables, including code tables. Body font overrides remain local.
+// Explicit cell alignment, inline emphasis and navigation are preserved.
+// It affects existing and future tables in this serial document builder.
+func (d *Document) UseUniformTableHeaders() {
+	d.uniformTableHeaders = true
+}
+
 func tableStyleFor(o Options) TableStyle {
 	s := TableStyle{
 		HeaderFill: "E9E5DF", HeaderFont: o.SubheadingFont,

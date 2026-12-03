@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0
+
+- Add opt-in code body font size and letter spacing, and allow uniform table headers independent of body typography (#75).
+
 ## 0.19.0
 
 - Embed self-contained plain-text files in a DOCX with an opt-in portable API and qualify activation in desktop Word (#73).

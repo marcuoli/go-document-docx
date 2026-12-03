@@ -95,7 +95,7 @@ Use ordered literal runs when part of a paragraph needs its own text color:
 ```go
 d.ParagraphRuns(
     document.ParagraphRun{Text: "Validation passed. "},
-    document.ParagraphRun{Text: "✓", TextColor: "008000"},
+    document.ParagraphRun{Text: "âœ“", TextColor: "008000"},
 )
 ```
 
@@ -218,6 +218,13 @@ Use `doc.CodeTable(header, code)` on a `document.Document` for caller-authored s
 doc.CodeTable("SQL source", "CREATE TABLE example_items (\n\tid NUMBER\n);")
 ```
 
+Use `CodeTableWithBodyStyle` for a local code-body size or letter spacing.
+Set `CodeBodyStyle{Size: 14, LetterSpacingTwips: -9}` for 7-point code with
+slightly tighter character spacing. Code retains its literal text, Consolas
+and ability to split across pages. Call `doc.UseUniformTableHeaders()` to use
+the normal header style and size across regular, compact and code tables.
+Body font overrides still apply to each individual table.
+
 The full-width, single-column table has a repeated bold header and one splittable body row. The header uses black Consolas text on white; the body uses white Consolas text on black, both at the configured table font size. Code is left aligned, wraps naturally and has no fixed row height, line numbering, translation, execution or truncation. Existing table appearances and `editing.Code` remain unchanged. The header is literal caller text, including localization; it creates no heading/TOC entry. Empty header/body strings are supported.
 
 Spaces, indentation, tabs, blank lines and valid Unicode remain literal. CRLF/CR normalize to visual line breaks. The renderer preserves long lines and text beyond 32,767 characters; font coverage and actual wrapping/pagination depend on the installed fonts and reader. `Write` rejects invalid UTF-8/XML characters and aggregate text above 64 MiB or expanded document XML above 128 MiB before writing bytes. Construction and serialization use memory; this API does not read or stream database CLOBs. Callers own source retrieval, completeness, budgets and atomic publication.
@@ -242,7 +249,7 @@ d.BookmarkNext("detail")
 d.Heading("Details", 1)
 ```
 
-Names use 1–40 ASCII letters, digits or underscores and start with a letter or
+Names use 1â€“40 ASCII letters, digits or underscores and start with a letter or
 underscore. Names duplicated ignoring ASCII case are rejected; serialized names
 and targets retain exact spelling. `Write` rejects invalid/duplicate names,
 unresolved targets and a queued request with no following paragraph before
