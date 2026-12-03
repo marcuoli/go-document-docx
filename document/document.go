@@ -76,6 +76,7 @@ type Cell struct {
 // Rows stay together when they fit on a page. Rows taller than a page can split.
 type Table struct {
 	// FontSize optionally overrides header and body runs in half-points (12..144).
+	// With UseUniformTableHeaders it overrides only the body.
 	// Zero inherits Options.TableSize through the paragraph styles.
 	FontSize int
 	// Headers supplies the single plain-text header row. Use either Headers
@@ -113,14 +114,16 @@ type block struct {
 	pageBreak       bool
 	pageBreakBefore bool
 	codeTable       bool
+	codeBodyStyle   CodeBodyStyle
 }
 
 // Document owns an ordered snapshot of report blocks. It is not concurrency safe.
 // Write validates all input before sending bytes to its writer.
 type Document struct {
-	options          Options
-	blocks           []block
-	pendingBookmarks []string
+	options             Options
+	blocks              []block
+	pendingBookmarks    []string
+	uniformTableHeaders bool
 }
 
 // New constructs a document with explicit options. Invalid dimensions or font sizes

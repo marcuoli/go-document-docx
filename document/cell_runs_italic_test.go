@@ -21,7 +21,7 @@ func TestCellRunItalicPreservesSpanFormatting(t *testing.T) {
 	runs[2].Italic = false
 	owned := d.blocks[0].table
 	var out strings.Builder
-	if err := writeCellParagraph(t.Context(), &out, "TableText", owned.Rows[0][0], "007F00", owned.FontSize, &bookmarkState{}); err != nil {
+	if err := writeCellParagraph(t.Context(), &out, "TableText", owned.Rows[0][0], "007F00", CodeBodyStyle{Size: owned.FontSize}, &bookmarkState{}); err != nil {
 		t.Fatal(err)
 	}
 	var paragraph struct {
@@ -87,7 +87,7 @@ func TestRunItalicNativeAndInheritedSerialization(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var out strings.Builder
-			if err := writeRun(t.Context(), &out, "Literal", tc.color, tc.bold, tc.italic, tc.size, false); err != nil {
+			if err := writeRun(t.Context(), &out, "Literal", tc.color, tc.bold, tc.italic, CodeBodyStyle{Size: tc.size}, false); err != nil {
 				t.Fatal(err)
 			}
 			if out.String() != tc.want {

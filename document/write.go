@@ -144,6 +144,12 @@ func (d *Document) validate(ctx context.Context) error {
 			}
 			continue
 		}
+		if size := b.codeBodyStyle.Size; size != 0 && (size < 12 || size > 144) {
+			return fmt.Errorf("code body font size must be zero or 12 to 144 half-points")
+		}
+		if twips := b.codeBodyStyle.LetterSpacingTwips; twips < -31680 || twips > 31680 {
+			return fmt.Errorf("code body letter spacing must be -31680 to 31680 twips")
+		}
 		t := b.table
 		if t.FontSize != 0 && (t.FontSize < 12 || t.FontSize > 144) {
 			return fmt.Errorf("table font size must be zero or 12 to 144 half points")
@@ -331,14 +337,14 @@ func writeParagraph(ctx context.Context, b *strings.Builder, item block, color s
 		}
 	}
 	if len(item.runs) == 0 {
-		if err := writeRun(ctx, b, item.text, color, bold, false, 0, false); err != nil {
+		if err := writeRun(ctx, b, item.text, color, bold, false, CodeBodyStyle{}, false); err != nil {
 			return err
 		}
 	} else {
 		previousCR := false
 		for _, run := range item.runs {
 			text := continuedRunText(run.Text, &previousCR)
-			if err := writeRun(ctx, b, text, run.TextColor, false, false, 0, false); err != nil {
+			if err := writeRun(ctx, b, text, run.TextColor, false, false, CodeBodyStyle{}, false); err != nil {
 				return err
 			}
 		}
@@ -352,12 +358,12 @@ func writeParagraph(ctx context.Context, b *strings.Builder, item block, color s
 	return nil
 }
 
-func writeRun(ctx context.Context, b *strings.Builder, text, color string, bold, italic bool, size int, underline bool) error {
+func writeRun(ctx context.Context, b *strings.Builder, text, color string, bold, italic bool, typography CodeBodyStyle, underline bool) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	b.WriteString(`<w:r>`)
-	if bold || italic || color != "" || size != 0 || underline {
+	if bold || italic || color != "" || typography != (CodeBodyStyle{}) || underline {
 		// Emphasis precedes color in the OOXML run-property sequence. Empty
 		// formatting keeps inherited styles and the established literal path.
 		b.WriteString(`<w:rPr>`)
@@ -370,7 +376,10 @@ func writeRun(ctx context.Context, b *strings.Builder, text, color string, bold,
 		if color != "" {
 			b.WriteString(`<w:color w:val="` + color + `"/>`)
 		}
-		if size != 0 {
+		if spacing := typography.LetterSpacingTwips; spacing != 0 {
+			fmt.Fprintf(b, `<w:spacing w:val="%d"/>`, spacing)
+		}
+		if size := typography.Size; size != 0 {
 			// Explicit run sizes survive template style imports. Keep complex-script
 			// text at the same size without changing the document-wide styles.
 			fmt.Fprintf(b, "<w:sz w:val=\"%d\"/><w:szCs w:val=\"%d\"/>", size, size)
@@ -387,8 +396,8 @@ func writeRun(ctx context.Context, b *strings.Builder, text, color string, bold,
 	return nil
 }
 
-func writeCellParagraph(ctx context.Context, b *strings.Builder, style string, cell Cell, color string, size int, bookmarks *bookmarkState) error {
-	if len(cell.Runs) == 0 && cell.Alignment == "" && size == 0 && cell.ScreenTip == "" && cell.Bookmark == "" && cell.LinkTarget == "" {
+func writeCellParagraph(ctx context.Context, b *strings.Builder, style string, cell Cell, color string, typography CodeBodyStyle, bookmarks *bookmarkState) error {
+	if len(cell.Runs) == 0 && cell.Alignment == "" && typography == (CodeBodyStyle{}) && cell.ScreenTip == "" && cell.Bookmark == "" && cell.LinkTarget == "" {
 		return writeParagraph(ctx, b, block{style: style, text: cell.Text}, color, cell.Bold, 0)
 	}
 	b.WriteString(`<w:p><w:pPr><w:pStyle w:val="` + style + `"/>`)
@@ -465,7 +474,7 @@ func writeCellParagraph(ctx context.Context, b *strings.Builder, style string, c
 			runColor = navigation.LinkColor
 		}
 		text := continuedRunText(run.Text, &previousCR)
-		if err := writeRun(ctx, b, text, runColor, cell.Bold, run.Italic, size, cell.LinkTarget != ""); err != nil {
+		if err := writeRun(ctx, b, text, runColor, cell.Bold, run.Italic, typography, cell.LinkTarget != ""); err != nil {
 			return err
 		}
 	}
@@ -524,7 +533,7 @@ func (d *Document) body(ctx context.Context, names map[string]string) (string, e
 			b.WriteString(`<w:p><w:r><w:br w:type="page"/></w:r></w:p>`)
 		case item.table != nil:
 			spaceAfter := i+1 >= len(d.blocks) || !d.blocks[i+1].pageBreakBefore
-			if err := writeTable(ctx, &b, *item.table, d.options, spaceAfter, item.codeTable, &bookmarks); err != nil {
+			if err := d.writeTable(ctx, &b, item, spaceAfter, &bookmarks); err != nil {
 				return "", err
 			}
 		default:
@@ -548,16 +557,19 @@ func (d *Document) body(ctx context.Context, names map[string]string) (string, e
 	return b.String(), nil
 }
 
-func writeTable(ctx context.Context, b *strings.Builder, t Table, options Options, spaceAfter, code bool, bookmarks *bookmarkState) error {
+func (d *Document) writeTable(ctx context.Context, b *strings.Builder, item block, spaceAfter bool, bookmarks *bookmarkState) error {
+	t, options, code := *item.table, d.options, item.codeTable
 	appearance := tableStyleFor(options)
 	if code {
-		// The code palette is local to this block; ordinary table defaults and
-		// caller appearance values must not be changed by a code table.
-		appearance.HeaderFill = "FFFFFF"
+		// Code still gets the established body palette and split-row behavior
+		// when the caller opts into the report's normal header.
 		appearance.BodyFill = "000000"
 		appearance.AlternateFill = "000000"
-		appearance.HeaderTextColor = "000000"
-		appearance.VerticalAlignment = "top"
+		if !d.uniformTableHeaders {
+			appearance.HeaderFill = "FFFFFF"
+			appearance.HeaderTextColor = "000000"
+			appearance.VerticalAlignment = "top"
+		}
 	}
 	width := 0
 	for _, w := range t.Widths {
@@ -611,11 +623,17 @@ func writeTable(ctx context.Context, b *strings.Builder, t Table, options Option
 			if header {
 				fill = appearance.HeaderFill
 			}
-			if c.Tone == Difference {
-				fill = "FFF0D5"
+			if !header || !d.uniformTableHeaders {
+				if c.Tone == Difference {
+					fill = "FFF0D5"
+				}
+				if c.Tone == Unavailable {
+					fill = "EDEBE8"
+				}
 			}
-			if c.Tone == Unavailable {
-				fill = "EDEBE8"
+			vertical := appearance.VerticalAlignment
+			if code && !header {
+				vertical = "top"
 			}
 
 			// gridSpan follows tcW and precedes shading in Word's cell properties.
@@ -623,23 +641,26 @@ func writeTable(ctx context.Context, b *strings.Builder, t Table, options Option
 			if span > 1 {
 				fmt.Fprintf(b, `<w:gridSpan w:val="%d"/>`, span)
 			}
-			fmt.Fprintf(b, `<w:shd w:val="clear" w:fill="%s"/><w:vAlign w:val="%s"/></w:tcPr>`, fill, appearance.VerticalAlignment)
+			fmt.Fprintf(b, `<w:shd w:val="clear" w:fill="%s"/><w:vAlign w:val="%s"/></w:tcPr>`, fill, vertical)
 			style := "TableText"
 			if header {
 				style = "TableHeader"
 			}
 			color := c.TextColor
-			if code {
-				style = "CodeText"
-				if header {
-					style = "CodeHeader"
-				}
-				color = "FFFFFF"
-			}
-			if header && (code || color == "") {
+			typography := CodeBodyStyle{Size: t.FontSize}
+			switch {
+			case code && !header:
+				style, color = "CodeText", "FFFFFF"
+				typography = item.codeBodyStyle
+			case header && d.uniformTableHeaders:
+				color = appearance.HeaderTextColor
+				typography = CodeBodyStyle{}
+			case code:
+				style, color = "CodeHeader", appearance.HeaderTextColor
+			case header && color == "":
 				color = appearance.HeaderTextColor
 			}
-			if err := writeCellParagraph(ctx, b, style, c, color, t.FontSize, bookmarks); err != nil {
+			if err := writeCellParagraph(ctx, b, style, c, color, typography, bookmarks); err != nil {
 				return err
 			}
 			b.WriteString(`</w:tc>`)
