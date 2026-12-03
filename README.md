@@ -95,7 +95,7 @@ Use ordered literal runs when part of a paragraph needs its own text color:
 ```go
 d.ParagraphRuns(
     document.ParagraphRun{Text: "Validation passed. "},
-    document.ParagraphRun{Text: "âœ“", TextColor: "008000"},
+    document.ParagraphRun{Text: "✓", TextColor: "008000"},
 )
 ```
 
@@ -249,7 +249,7 @@ d.BookmarkNext("detail")
 d.Heading("Details", 1)
 ```
 
-Names use 1â€“40 ASCII letters, digits or underscores and start with a letter or
+Names use 1–40 ASCII letters, digits or underscores and start with a letter or
 underscore. Names duplicated ignoring ASCII case are rejected; serialized names
 and targets retain exact spelling. `Write` rejects invalid/duplicate names,
 unresolved targets and a queued request with no following paragraph before
