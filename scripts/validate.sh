@@ -23,11 +23,11 @@ for arg in "$@"; do
  esac
 done
 go list -deps ./examples/report > "$output/legacy-dependencies.txt"
-if grep -Eq 'docxgo|beevik/etree|golang.org/x/net/html|go-document-docx/editing' "$output/legacy-dependencies.txt"; then
+if grep -Eq 'docxgo|beevik/etree|golang.org/x/net/html|go-document-docx/editing|go-filesystems/cfb' "$output/legacy-dependencies.txt"; then
  printf 'Extended authoring entered legacy imports\n' >&2
  exit 1
 fi
-for example in report authoring; do
+for example in report authoring text-attachment; do
  binary="$output/$example-example"
  go build -trimpath -buildvcs=false -o "$binary" "./examples/$example"
  go version -m "$binary" > "$output/$example-build-metadata.txt"
@@ -36,4 +36,4 @@ done
 go env -json GOVERSION GOOS GOARCH CGO_ENABLED GOWORK GOFLAGS > "$output/build-settings.json"
 go list -m -json all > "$output/modules.json"
 if "$scan"; then go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...; fi
-printf 'Validated both native examples and source. Evidence: %s\n' "$output"
+printf 'Validated native examples and source. Evidence: %s\n' "$output"

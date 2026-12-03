@@ -33,6 +33,7 @@ Checked on 2026-11-10 for Go 1.27.3. Final compiler/graph/target and advisory re
 | --- | --- | --- |
 | github.com/marcuoli/go-atomicfile | v0.1.1 | First-party atomic publication |
 | github.com/mmonterroca/docxgo/v2 | v2.16.0 | General Word model, images, metadata, sections, serialization and supported text replacement; declared MIT |
+| github.com/go-filesystems/cfb | v0.2.0 | Compound File Binary writer for embedded TXT attachments; BSD-3-Clause |
 | github.com/go-ole/go-ole | v1.3.0 | Optional Windows COM automation through the official upstream release; MIT |
 | github.com/beevik/etree | v1.8.1 | Namespace-preserving XML tree operations; BSD 2-Clause |
 | golang.org/x/net | v0.62.0 | HTML parser; BSD 3-Clause |

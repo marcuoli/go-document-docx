@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.19.0
+
+- Embed self-contained plain-text files in a DOCX with an opt-in portable API and qualify activation in desktop Word (#73).
+
+## 0.18.2
 
 - Recover a verified saved DOCX when Word disconnects during Close, and retry transient sharing violations when removing the owned stage (#71).
 

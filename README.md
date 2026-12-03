@@ -61,6 +61,20 @@ Runnable examples require explicit output paths:
 - `go run ./examples/report <output.docx>` uses the small report API.
 - `go run ./examples/authoring <output.docx>` demonstrates the extended packages with synthetic content.
 
+## Embedded text attachments
+
+Use `attachment.EmbedText(ctx, docxBytes, "notes.txt", textBytes)` to add a
+self-contained file icon and filename to the end of an existing DOCX body.
+The operation accepts up to 8 MiB of UTF-8 text without NUL bytes and a safe
+ASCII basename ending in `.txt`. It preserves the text bytes and leaves the
+original DOCX bytes untouched. Publish the result with `publication.FromBytes`
+and `publication.Save`.
+
+`go run ./examples/text-attachment <output.docx>` creates a single DOCX with
+no separate text file. Double-click the embedded icon in desktop Word for
+Windows to open the text. The package needs neither Word nor COM to generate
+the file. Other viewers can display the icon and may lack OLE activation.
+
 Read [operation coverage and limits](docs/operation-coverage.md), [architecture](docs/architecture.md), [sharing decisions](docs/code-sharing.md), [dependencies](docs/dependencies.md) and [the comment convention](CONTRIBUTING.md). Editors are serial mutable builders. A failed authoring call can leave partial state; discard it before publication. Translation, evidence policy, application identities/assets, registration and retention stay with the caller.
 
 Native Word qualification of extended editing from minimal templates remains limited by the official backend manifest issue tracked in #40; see [the dependency qualification note](docs/dependencies.md#minimal-template-native-word-qualification). Complete Word templates and the basic literal report path have separate qualification evidence.
