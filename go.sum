@@ -1,5 +1,7 @@
 github.com/beevik/etree v1.8.1 h1:MchsAnqPGCGsfQezhwcouHPlAHlcAOqWpyCVZoyWfjU=
 github.com/beevik/etree v1.8.1/go.mod h1:bh4zJxiIr62SOf9pRzN7UUYaEDa9HEKafK25+sLc0Gc=
+github.com/go-filesystems/cfb v0.2.0 h1:yqSxoWWPwQpRCcQ+VrE/ojSPAyWMKZ+QnIZ8GRArEZ8=
+github.com/go-filesystems/cfb v0.2.0/go.mod h1:Y9evBNtTq4DpSRrIaZTdsfcCmJLNCm2UdKjx3Xbl40c=
 github.com/go-ole/go-ole v1.3.0 h1:Dt6ye7+vXGIKZ7Xtk4s6/xVdGDQynvom7xCFEdWr6uE=
 github.com/go-ole/go-ole v1.3.0/go.mod h1:5LS6F96DhAwUc7C+1HLexzMXY1xGRSryjyPPKW6zv78=
 github.com/go-text/typesetting v0.3.5 h1:XZPUooClHY0Vf/rFyUyuPRNEkawARaFzLMQcXLSEyPk=

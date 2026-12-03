@@ -36,8 +36,8 @@ try {
     # Keep the established small report path independent from extended authoring.
     $legacy = @(Invoke-Go -Arguments @('list', '-deps', './examples/report'))
     $legacy | Set-Content -LiteralPath (Join-Path $output 'legacy-dependencies.txt')
-    if ($legacy -match 'docxgo|beevik/etree|golang.org/x/net/html|go-document-docx/editing') { throw 'Extended authoring entered legacy imports' }
-    foreach ($example in @('report', 'authoring')) {
+    if ($legacy -match 'docxgo|beevik/etree|golang.org/x/net/html|go-document-docx/editing|go-filesystems/cfb') { throw 'Extended authoring entered legacy imports' }
+    foreach ($example in @('report', 'authoring', 'text-attachment')) {
         $binary = Join-Path $output "$example-example.exe"
         Invoke-Go -Arguments @('build', '-trimpath', '-buildvcs=false', '-o', $binary, "./examples/$example")
         & $GoExecutable version -m $binary | Set-Content -LiteralPath (Join-Path $output "$example-build-metadata.txt")
@@ -48,7 +48,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Build configuration inspection failed' }
     Invoke-Go -Arguments @('list', '-m', '-json', 'all') | Set-Content -LiteralPath (Join-Path $output 'modules.json')
     if ($Scan) { Invoke-Go -Arguments @('run', 'golang.org/x/vuln/cmd/govulncheck@v1.10.0', './...') }
-    Write-Output "Validated both native examples and source. Evidence: $output"
+    Write-Output "Validated native examples and source. Evidence: $output"
 }
 finally {
     foreach ($key in $names) { [Environment]::SetEnvironmentVariable($key, $saved[$key], 'Process') }

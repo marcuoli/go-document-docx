@@ -6,6 +6,7 @@ go 1.27.4
 // Tidy removes graph-only constraints retained for the selected upstream releases.
 require (
 	github.com/beevik/etree v1.8.1
+	github.com/go-filesystems/cfb v0.2.0
 	github.com/go-ole/go-ole v1.3.0
 	github.com/marcuoli/go-atomicfile v0.1.1
 	github.com/mmonterroca/docxgo/v2 v2.16.0
