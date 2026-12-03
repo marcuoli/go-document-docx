@@ -158,3 +158,54 @@ func TestEmbedTextRejectsUnsafeInput(t *testing.T) {
 		t.Fatalf("canceled result: %v, %v", got, err)
 	}
 }
+
+func TestEmbedTextReservesEquivalentNamesAndOwnsPrefixes(t *testing.T) {
+	doc, err := document.New(report.Defaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var serialized bytes.Buffer
+	if err := doc.Write(t.Context(), &serialized); err != nil {
+		t.Fatal(err)
+	}
+	original, err := opc.Read(t.Context(), serialized.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	original.Parts["word/embeddings/Text1.BIN"] = []byte("existing OLE bytes")
+	original.Parts["word/media/Text-Attachment2.PNG"] = []byte("existing preview bytes")
+	// Rebind r below the root and reserve shape index 3 via an escaped ID.
+	body := `<pfx:body xmlns:pfx="` + opc.Word + `" xmlns:r="urn:local" xmlns:other="` + vmlDrawing + `">` +
+		`<pfx:p><pfx:r><pfx:pict><other:rect id="_x0000_i6500&#51;"/></pfx:pict></pfx:r></pfx:p>`
+	b := bytes.Replace(original.Parts[documentPart], []byte("<w:body>"), []byte(body), 1)
+	original.Parts[documentPart] = bytes.Replace(b, []byte("</w:body>"), []byte("</pfx:body>"), 1)
+	serialized.Reset()
+	if err := original.Write(t.Context(), &serialized); err != nil {
+		t.Fatal(err)
+	}
+	output, err := EmbedText(t.Context(), serialized.Bytes(), "test.txt", []byte("text"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg, err := opc.Read(t.Context(), output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, preserved := range []string{"word/embeddings/Text1.BIN", "word/media/Text-Attachment2.PNG"} {
+		if !bytes.Equal(pkg.Parts[preserved], original.Parts[preserved]) {
+			t.Errorf("existing part changed: %s", preserved)
+		}
+	}
+	if len(pkg.Parts["word/embeddings/text4.bin"]) == 0 || len(pkg.Parts["word/media/text-attachment4.png"]) == 0 {
+		t.Fatal("equivalent part names and decoded shape ID were not reserved")
+	}
+	xml, err := pkg.XML(documentPart)
+	if err != nil {
+		t.Fatal(err)
+	}
+	objects := opc.Elements(xml.Root(), officeObjects, "OLEObject")
+	previews := opc.Elements(xml.Root(), vmlDrawing, "imagedata")
+	if len(objects) != 1 || len(previews) != 1 || opc.Attr(objects[0], opc.Office, "id") == "" || opc.Attr(previews[0], opc.Office, "id") == "" {
+		t.Fatal("embedded object and icon must use the office relationship namespace")
+	}
+}

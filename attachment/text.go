@@ -21,8 +21,10 @@ import (
 )
 
 const (
-	documentPart = "word/document.xml"
-	maxTextBytes = 8 << 20
+	documentPart  = "word/document.xml"
+	officeObjects = "urn:schemas-microsoft-com:office:office"
+	vmlDrawing    = "urn:schemas-microsoft-com:vml"
+	maxTextBytes  = 8 << 20
 )
 
 // EmbedText adds an embedded TXT icon and filename at the end of the main body,
@@ -73,7 +75,7 @@ func EmbedText(ctx context.Context, docx []byte, filename string, text []byte) (
 		return nil, err
 	}
 
-	olePart, imagePart, shapeID, objectID := attachmentNames(pkg)
+	olePart, imagePart, shapeID, objectID := attachmentNames(pkg, doc.Root())
 	pkg.Parts[olePart] = payload
 	pkg.Parts[imagePart] = preview
 	if err := pkg.ContentType(olePart, "application/vnd.openxmlformats-officedocument.oleObject"); err != nil {
@@ -87,7 +89,6 @@ func EmbedText(ctx context.Context, docx []byte, filename string, text []byte) (
 	if err := pkg.SetXML(opc.RelName(documentPart), relationships); err != nil {
 		return nil, err
 	}
-	opc.WordPrefix(doc.Root())
 	p := attachmentParagraph(filename, shapeID, objectID, objectRel, imageRel)
 	if section := opc.Child(body, opc.Word, "sectPr"); section != nil {
 		body.InsertChild(section, p)
@@ -126,22 +127,36 @@ func validTextFilename(filename string) bool {
 	return true
 }
 
-func attachmentNames(pkg *opc.Package) (olePart, imagePart, shapeID, objectID string) {
-	// Stay outside Word's common low VML IDs and avoid existing parts and IDs
-	// when the caller adds another attachment or supplies an authored document.
+func attachmentNames(pkg *opc.Package, root *etree.Element) (olePart, imagePart, shapeID, objectID string) {
+	occupied := make(map[string]bool, len(pkg.Parts))
+	for name := range pkg.Parts {
+		// OPC part-name comparison is ASCII case-insensitive.
+		occupied[strings.ToLower(name)] = true
+	}
+	var reserve func(*etree.Element)
+	reserve = func(element *etree.Element) {
+		switch element.NamespaceURI() {
+		case vmlDrawing:
+			occupied[strings.ToLower(element.SelectAttrValue("id", ""))] = true
+		case officeObjects:
+			if element.Tag == "OLEObject" {
+				occupied[strings.ToLower(element.SelectAttrValue("ShapeID", ""))] = true
+				occupied[strings.ToLower(element.SelectAttrValue("ObjectID", ""))] = true
+			}
+		}
+		for _, child := range element.ChildElements() {
+			reserve(child)
+		}
+	}
+	reserve(root)
+
+	// Stay outside Word's common low VML IDs and avoid equivalent prior names.
 	for id := 1; ; id++ {
 		olePart = fmt.Sprintf("word/embeddings/text%d.bin", id)
 		imagePart = fmt.Sprintf("word/media/text-attachment%d.png", id)
 		shapeID = fmt.Sprintf("_x0000_i%d", 65000+id)
 		objectID = fmt.Sprintf("_%d", 1400000000+id)
-		if _, exists := pkg.Parts[olePart]; exists {
-			continue
-		}
-		if _, exists := pkg.Parts[imagePart]; exists {
-			continue
-		}
-		xml := pkg.Parts[documentPart]
-		if !bytes.Contains(xml, []byte(shapeID)) && !bytes.Contains(xml, []byte(objectID)) {
+		if !occupied[olePart] && !occupied[imagePart] && !occupied[shapeID] && !occupied[objectID] {
 			return olePart, imagePart, shapeID, objectID
 		}
 	}
@@ -149,9 +164,11 @@ func attachmentNames(pkg *opc.Package) (olePart, imagePart, shapeID, objectID st
 
 func attachmentParagraph(filename, shapeID, objectID, objectRel, imageRel string) *etree.Element {
 	p := etree.NewElement("w:p")
+	// Valid templates can locally rebind these prefixes in the body.
+	opc.WordPrefix(p)
 	object := p.CreateElement("w:r").CreateElement("w:object")
-	object.CreateAttr("xmlns:v", "urn:schemas-microsoft-com:vml")
-	object.CreateAttr("xmlns:o", "urn:schemas-microsoft-com:office:office")
+	object.CreateAttr("xmlns:v", vmlDrawing)
+	object.CreateAttr("xmlns:o", officeObjects)
 	object.CreateAttr("w:dxaOrig", "480")
 	object.CreateAttr("w:dyaOrig", "480")
 	shape := object.CreateElement("v:rect")
