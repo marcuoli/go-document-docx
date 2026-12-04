@@ -15,7 +15,9 @@ type CodeBodyStyle struct {
 // and one body cell. By default the header uses black text on white, and
 // both rows use Consolas at Options.TableSize half-points. The body uses white
 // text on black with left alignment and natural wrapping. UseUniformTableHeaders
-// selects the document's ordinary table header. Fonts are referenced, not
+// selects the document's ordinary header typography and colors.
+// UseLightCodeTableHeaders retains the light code header colors in that mode.
+// Fonts are referenced, not
 // embedded; glyph coverage and pagination depend on the reader.
 // The body row may split across pages;
 // no fixed height, truncation or execution is applied.

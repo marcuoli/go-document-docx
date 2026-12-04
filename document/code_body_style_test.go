@@ -71,6 +71,33 @@ func TestUniformTableHeadersKeepBodyOverridesLocal(t *testing.T) {
 	}
 }
 
+func TestLightCodeHeadersOverrideOnlyCodeHeaderColors(t *testing.T) {
+	d := fixture(t)
+	d.UseUniformTableHeaders()
+	d.AddTable(document.Table{
+		Widths: []int{5000}, Headers: []string{"Data"},
+		Rows: [][]document.Cell{{{Text: "Data body"}}},
+	})
+	d.CodeTableWithBodyStyle("File", "First\nSecond", document.CodeBodyStyle{Size: 14, LetterSpacingTwips: -9})
+	before := parts(t, paragraphRunsDOCX(t, d))["word/document.xml"]
+	d.UseLightCodeTableHeaders()
+	after := parts(t, paragraphRunsDOCX(t, d))["word/document.xml"]
+	oldRows, newRows := strings.Split(before, "<w:tr>"), strings.Split(after, "<w:tr>")
+	if len(oldRows) != 5 || len(newRows) != 5 {
+		t.Fatal("expected ordinary and code tables with two rows each")
+	}
+	want := strings.Replace(oldRows[3], `w:fill="000000"`, `w:fill="FFFFFF"`, 1)
+	want = strings.Replace(want, `<w:color w:val="FFFFFF"/>`, `<w:color w:val="000000"/>`, 1)
+	if oldRows[3] == want || newRows[3] != want {
+		t.Fatal("the code header must change only its fill and text color")
+	}
+	for _, index := range []int{0, 1, 2, 4} {
+		if oldRows[index] != newRows[index] {
+			t.Fatalf("the code header option changed surrounding XML segment %d", index)
+		}
+	}
+}
+
 func TestInvalidCodeBodyStyleStopsBeforeWriting(t *testing.T) {
 	for _, style := range []document.CodeBodyStyle{{Size: 11}, {Size: 145}, {LetterSpacingTwips: -31681}, {LetterSpacingTwips: 31681}} {
 		d := fixture(t)

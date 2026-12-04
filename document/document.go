@@ -120,10 +120,11 @@ type block struct {
 // Document owns an ordered snapshot of report blocks. It is not concurrency safe.
 // Write validates all input before sending bytes to its writer.
 type Document struct {
-	options             Options
-	blocks              []block
-	pendingBookmarks    []string
-	uniformTableHeaders bool
+	options               Options
+	blocks                []block
+	pendingBookmarks      []string
+	uniformTableHeaders   bool
+	lightCodeTableHeaders bool
 }
 
 // New constructs a document with explicit options. Invalid dimensions or font sizes

@@ -22,11 +22,19 @@ type TableStyle struct {
 
 // UseUniformTableHeaders opts the document into the normal TableHeader
 // paragraph style, configured header palette and Options.TableSize across all
-// generated tables, including code tables. Body font overrides remain local.
+// generated tables. UseLightCodeTableHeaders can override the code header
+// colors. Body font overrides remain local.
 // Explicit cell alignment, inline emphasis and navigation are preserved.
 // It affects existing and future tables in this serial document builder.
 func (d *Document) UseUniformTableHeaders() {
 	d.uniformTableHeaders = true
+}
+
+// UseLightCodeTableHeaders applies black text on white to literal code table
+// headers, including when UseUniformTableHeaders selects the normal header
+// typography. It affects existing and future code tables in this serial builder.
+func (d *Document) UseLightCodeTableHeaders() {
+	d.lightCodeTableHeaders = true
 }
 
 func tableStyleFor(o Options) TableStyle {

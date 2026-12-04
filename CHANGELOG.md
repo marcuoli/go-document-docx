@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.1
+
+- Allow light code-table headers with uniform header typography (#77).
+
 ## 0.20.0
 
 - Add opt-in code body font size and letter spacing, and allow uniform table headers independent of body typography (#75).

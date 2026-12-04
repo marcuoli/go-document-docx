@@ -561,13 +561,13 @@ func (d *Document) writeTable(ctx context.Context, b *strings.Builder, item bloc
 	t, options, code := *item.table, d.options, item.codeTable
 	appearance := tableStyleFor(options)
 	if code {
-		// Code still gets the established body palette and split-row behavior
-		// when the caller opts into the report's normal header.
 		appearance.BodyFill = "000000"
 		appearance.AlternateFill = "000000"
-		if !d.uniformTableHeaders {
+		if !d.uniformTableHeaders || d.lightCodeTableHeaders {
 			appearance.HeaderFill = "FFFFFF"
 			appearance.HeaderTextColor = "000000"
+		}
+		if !d.uniformTableHeaders {
 			appearance.VerticalAlignment = "top"
 		}
 	}
