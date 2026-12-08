@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Set caller-supplied DOCX core properties after composition and optional Word field refresh (#79).
+
 ## 0.20.1
 
 - Allow light code-table headers with uniform header typography (#77).
