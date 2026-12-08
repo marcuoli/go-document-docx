@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"testing"
 	"time"
 
@@ -116,7 +117,7 @@ func TestCorePropertiesValidationAndZeroValue(t *testing.T) {
 		{Modified: time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)},
 	} {
 		var out bytes.Buffer
-		source := WithCoreProperties(publication.FromBytes(input), props)
+		source := WithCoreProperties(untouchedSource{t}, props)
 		if err := source.Write(t.Context(), &out); err == nil || out.Len() != 0 {
 			t.Fatalf("invalid properties wrote output, err=%v", err)
 		}
@@ -127,6 +128,13 @@ func TestCorePropertiesValidationAndZeroValue(t *testing.T) {
 	if err := WithCoreProperties(publication.FromBytes(input), CoreProperties{Title: "Valid"}).Write(ctx, &out); !errors.Is(err, context.Canceled) || out.Len() != 0 {
 		t.Fatalf("canceled write generated output, err=%v", err)
 	}
+}
+
+type untouchedSource struct{ t *testing.T }
+
+func (s untouchedSource) Write(context.Context, io.Writer) error {
+	s.t.Error("invalid properties were not rejected before source generation")
+	return errors.New("unexpected source write")
 }
 
 func syntheticDOCX(t *testing.T, body string) []byte {

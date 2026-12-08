@@ -83,7 +83,7 @@ func (s propertySource) Write(ctx context.Context, w io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if err := apply(pkg, updates); err != nil {
+	if err := apply(ctx, pkg, updates); err != nil {
 		return fmt.Errorf("set DOCX core properties: %w", err)
 	}
 	// Do not expose a partial document if rewriting its ZIP exceeds a limit.
@@ -98,6 +98,7 @@ type propertyUpdate struct{ prefix, namespace, name, text string }
 
 func (p CoreProperties) updates() ([]propertyUpdate, error) {
 	updates := make([]propertyUpdate, 0, 8)
+	textSize := 0
 	for _, field := range []propertyUpdate{
 		{"dc", dcNamespace, "title", p.Title},
 		{"dc", dcNamespace, "subject", p.Subject},
@@ -109,6 +110,10 @@ func (p CoreProperties) updates() ([]propertyUpdate, error) {
 		if field.text == "" {
 			continue
 		}
+		if len(field.text) > opc.MaxPart-textSize {
+			return nil, fmt.Errorf("core property text exceeds XML part limit")
+		}
+		textSize += len(field.text)
 		if err := opc.Text(field.text); err != nil {
 			return nil, fmt.Errorf("core property %s: %w", field.name, err)
 		}
@@ -130,7 +135,7 @@ func (p CoreProperties) updates() ([]propertyUpdate, error) {
 	return updates, nil
 }
 
-func apply(pkg *opc.Package, updates []propertyUpdate) error {
+func apply(ctx context.Context, pkg *opc.Package, updates []propertyUpdate) error {
 	rel, err := pkg.XML(packageRels)
 	if err != nil {
 		return err
@@ -213,20 +218,20 @@ func apply(pkg *opc.Package, updates []propertyUpdate) error {
 			root.RemoveChild(previous)
 		}
 	}
-	if err := pkg.SetXML(part, core); err != nil {
+	if err := pkg.SetXMLContext(ctx, part, core); err != nil {
 		return err
 	}
-	if err := ensureContentType(pkg, part); err != nil {
+	if err := ensureContentType(ctx, pkg, part); err != nil {
 		return err
 	}
 	if !hasRelation {
 		opc.AddRelationship(rel, coreRelation, part, "")
-		return pkg.SetXML(packageRels, rel)
+		return pkg.SetXMLContext(ctx, packageRels, rel)
 	}
 	return nil
 }
 
-func ensureContentType(pkg *opc.Package, part string) error {
+func ensureContentType(ctx context.Context, pkg *opc.Package, part string) error {
 	types, err := pkg.XML(contentTypes)
 	if err != nil {
 		return err
@@ -259,5 +264,5 @@ func ensureContentType(pkg *opc.Package, part string) error {
 	override.CreateAttr("xmlns", opc.Types)
 	override.CreateAttr("PartName", "/"+part)
 	override.CreateAttr("ContentType", coreMIME)
-	return pkg.SetXML(contentTypes, types)
+	return pkg.SetXMLContext(ctx, contentTypes, types)
 }

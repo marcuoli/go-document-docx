@@ -123,20 +123,33 @@ func (p *Package) XML(name string) (*etree.Document, error) {
 
 // SetXML validates and replaces an owned XML part; failure preserves its bytes.
 func (p *Package) SetXML(name string, d *etree.Document) error {
+	return p.SetXMLContext(context.Background(), name, d)
+}
+
+// SetXMLContext validates and replaces an owned XML part with bounded
+// serialization and cancellation. Failure preserves the part's existing bytes.
+func (p *Package) SetXMLContext(ctx context.Context, name string, d *etree.Document) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if d == nil || d.Root() == nil {
 		return fmt.Errorf("XML root is required")
 	}
 	if err := validateTree(d.Root()); err != nil {
 		return err
 	}
-	b, err := d.WriteToBytes()
-	if err != nil {
+	var output bytes.Buffer
+	if _, err := d.WriteTo(Limited(ctx, &output, MaxPart)); err != nil {
+		if errors.Is(err, errOutputLimit) {
+			return fmt.Errorf("XML part exceeds limit")
+		}
 		return err
 	}
-	if len(b) > MaxPart {
-		return fmt.Errorf("XML part exceeds limit")
-	}
+	b := output.Bytes()
 	if err := xmlAdmission(b); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	p.Parts[name] = b
