@@ -353,6 +353,11 @@ func (p *Package) Relationships(part string) (*etree.Document, error) {
 
 // AddRelation appends an office relationship with a unique ID and returns that ID.
 func AddRelation(d *etree.Document, kind, target, mode string) string {
+	return AddRelationship(d, Office+"/"+kind, target, mode)
+}
+
+// AddRelationship appends a relationship of the specified type URI with a unique ID.
+func AddRelationship(d *etree.Document, typeURI, target, mode string) string {
 	used := map[string]bool{}
 	for _, e := range d.Root().ChildElements() {
 		used[e.SelectAttrValue("Id", "")] = true
@@ -367,7 +372,7 @@ func AddRelation(d *etree.Document, kind, target, mode string) string {
 	r := d.Root().CreateElement("Relationship")
 	r.CreateAttr("xmlns", Relations)
 	r.CreateAttr("Id", id)
-	r.CreateAttr("Type", Office+"/"+kind)
+	r.CreateAttr("Type", typeURI)
 	r.CreateAttr("Target", target)
 	if mode != "" {
 		r.CreateAttr("TargetMode", mode)

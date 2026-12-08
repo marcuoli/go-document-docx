@@ -6,7 +6,7 @@ The operation inventory accounts for the active reference helpers and legacy wra
 | --- | --- | --- |
 | New/reset document state | document.New; editing.New/Open | Per-document state and caption counters replace global resets. |
 | Embedded text file | attachment.EmbedText | Self-contained TXT icon in the main body, with an 8 MiB UTF-8 limit. Word for Windows activation is separately qualified. |
-| Core properties and contextual values | editing.SetMetadata; Native.Metadata; report.ScopedTitle; template values | Caller-authored identity, labels and dates. Naming/version/language policy remains outside. |
+| Core properties and contextual values | metadata.WithCoreProperties; editing.SetMetadata; Native.Metadata; report.ScopedTitle; template values | Caller-authored identity, labels and dates. Naming/version/language policy remains outside. |
 | Paragraph text, repetition and blank lines | editing.Paragraph/Normal/Paragraph.Append; ordinary Go loops | Literal UTF-8; CRLF normalizes to one soft break; no implicit translation. |
 | Font/effects/alignment/spacing/indent | ParagraphOptions, TextStyle, Paragraph.Native | Distances in twips, sizes in half-points; nil effects inherit, explicit false/zero override. |
 | Headings and progress | editing.Heading; HeadingProgress | Levels 1–9, explicit page breaks, black default headings and per-editor notifications. |

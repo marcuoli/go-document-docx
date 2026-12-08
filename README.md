@@ -266,6 +266,17 @@ Run `go run ./examples/internal-navigation <output.docx>` for a synthetic exampl
 [Navigation qualification](docs/validation/internal-navigation.md) records
 composition collisions, native Word field refresh/Follow and reader limits.
 
+## DOCX core properties
+
+Wrap the fully composed document with `metadata.WithCoreProperties` to set
+caller-supplied title, subject, creator, last modified by, keywords,
+description and timestamps. Place the decorator outside any Word TOC refresh
+and pass the result to `publication.Save`. Empty fields leave existing values
+in place. The decorator preserves the contents of other parts and creates
+missing core-properties declarations when needed.
+
+Run `go run ./examples/core-properties <output.docx>` for a synthetic example.
+
 ## Optional desktop Word TOC refresh
 
 Import word and wrap an existing publication.Source with word.WithUpdatedFields(source, word.Options{}), then pass it to publication.Save. The decorator populates existing tables of contents and caption indexes, repaginates, refreshes TOC page numbers and saves before the destination is installed. It does not create a TOC or update arbitrary fields. Word may rewrite package XML, pagination and cached fields; this mode does not promise byte-identical template parts.
