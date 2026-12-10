@@ -5,29 +5,23 @@ it in a table cell. The caller selects the square size and cell, and the library
 preserves the image aspect ratio. Use `Logo.PNG` to retrieve a caller-owned copy
 of the prepared PNG and the original pixel dimensions for another renderer.
 
-![Module and build requirement Go 1.27.4](https://img.shields.io/badge/module%2Fbuild-Go%201.27.4-blue)
-![Source compatibility Go 1.27.3](https://img.shields.io/badge/source%20compatibility-Go%201.27.3-blue)
+![Module and build requirement Go 1.27.5](https://img.shields.io/badge/module%2Fbuild-Go%201.27.5-blue)
+![Source compatibility Go 1.27.5](https://img.shields.io/badge/source%20compatibility-Go%201.27.5-blue)
 
 Reusable Go Word documents with configurable report defaults and atomic publication.
 
 ## Go versions
 
-**Module/build requirement: Go 1.27.4.** The canonical `go.mod`, validation scripts
-and CI select this current stable release, checked against the official Go feed
-and release history on 2026-11-28.
+**Module/build requirement: Go 1.27.5.** The canonical `go.mod`, validation scripts
+and CI select this stable release, checked against the official Go feed
+and release history on 2026-12-10.
 
-**Verified source compatibility with the selected dependencies: Go 1.27.3.**
-An isolated copy with only its `go` directive lowered passed tests,
-vet/stdversion, module verification, and builds with Go 1.27.3 on Windows
-and Linux amd64. The synthetic desktop Word integration suite also passed
-on Windows. The source, dependency versions, and checksums matched the
-shipping build inputs.
 
-Go 1.27.2 rejected the selected dependency graph because `go-atomicfile` v0.1.1
-requires Go 1.27.3. Okage v0.24.2 declares the same requirement. Mingo v0.19.0
-corroborated the Go 1.27 dependency requirement on both platforms. The
-source uses the non-type `new` argument introduced in Go 1.26. Installing
-the published module requires Go 1.27.4 as declared in its manifest.
+**Verified source compatibility with the selected dependencies: Go 1.27.5.**
+The selected go-atomicfile release requires Go 1.27.5. A Go 1.27.4 probe
+that lowered only the root module directive stopped at that dependency.
+The selected graph is tested with Go 1.27.5 on Windows and Linux amd64.
+
 
 The small report path remains available:
 

@@ -14,7 +14,7 @@ The small `document`, `report` and `publication` packages retain the established
 
 ## Dependency decisions
 
-The initial generated-report vocabulary remains small and unchanged. The broader authoring requirements justify docxgo v2.16.0 rather than another general object model. etree v1.8.1 handles XML trees and x/net v0.62.0 supplies the HTML parser. All are official released modules; no dependency source is copied, patched, rewritten or replaced.
+The initial generated-report vocabulary remains small and unchanged. The broader authoring requirements justify docxgo v2.17.0 rather than another general object model. etree v1.8.1 handles XML trees and x/net v0.65.0 supplies the HTML parser. All are official released modules; no dependency source is copied, patched, rewritten or replaced.
 
 Targeted artifact controls supply features absent from the general API: fixed table grids/physical-cell widths, explicit left/top/black/false overrides, disabled fit-text with no-wrap, soft-break compatibility, unique named bookmarks, numbering and caller-owned new styles in retained templates. New style definitions are serialized through a fresh official upstream document and appended to the retained style part. Existing template definitions are preserved.
 
