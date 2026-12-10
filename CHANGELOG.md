@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refresh the Go toolchain and released dependencies, including docxgo security fixes (#81).
+
 - Set caller-supplied DOCX core properties after composition and optional Word field refresh (#79).
 
 ## 0.20.1
