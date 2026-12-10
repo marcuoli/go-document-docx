@@ -10,7 +10,11 @@ The direct library releases are etree v1.8.1, CFB v0.2.0, go-ole v1.3.0,
 go-atomicfile v0.1.1, docxgo/v2 v2.17.0, okage v0.26.1, x/image v0.49.0, and
 x/net v0.65.0. The official docxgo upgrade addresses GHSA-vcgx-h3f5-vvxg,
 GHSA-4c8g-v3v2-5v7g, and GHSA-hhwc-8h9m-p72w. The editor retains upstream's
-default document-open limits and the SDK's existing package admission.
+default document-open limits and the SDK's existing package admission. The
+upstream editor limits expanded parts to 64 MiB, within the SDK package
+reader's 128 MiB ceiling. It also limits the aggregate parsed XML to one
+million elements and four million attributes. Editing and template rendering
+can reject existing documents that exceed the upstream limits.
 
 The selected graph also uses x/crypto v0.61.0, x/mod v0.44.0, x/sync v0.25.0,
 x/sys v0.51.0, x/term v0.49.0, x/text v0.45.0, x/tools v0.54.0,
@@ -58,7 +62,9 @@ on v0.7.1 and the audit-remediation candidate (#40).
 
 Retain the official release and upstream-only policy. A diagnostic package
 with declarations added is evidence only, not a production dependency workaround.
-The 2026-11-28 official tag and module checks still select v2.16.0.
+The 2026-12-10 check with official docxgo v2.17.0 reproduced the same missing
+declarations in synthetic editor and template outputs. The literal control
+contained the required declarations.
 Recheck official releases or supported public configuration before the next
 module publication, then qualify editing.New and minimal Open/Render directly
 in Word without repair. Complete caller-supplied Word templates are qualified
