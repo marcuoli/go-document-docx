@@ -7,7 +7,7 @@ upstream tags. The module, validation scripts and CI require Go 1.27.5.
 Validation uses govulncheck v1.11.0.
 
 The direct library releases are etree v1.8.1, CFB v0.2.0, go-ole v1.3.0,
-go-atomicfile v0.1.1, docxgo/v2 v2.17.0, okage v0.26.1, x/image v0.49.0, and
+go-atomicfile v0.1.2, docxgo/v2 v2.17.0, okage v0.26.1, x/image v0.49.0, and
 x/net v0.65.0. The official docxgo upgrade addresses GHSA-vcgx-h3f5-vvxg,
 GHSA-4c8g-v3v2-5v7g, and GHSA-hhwc-8h9m-p72w. The editor retains upstream's
 default document-open limits and the SDK's existing package admission. The

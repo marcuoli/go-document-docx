@@ -6,6 +6,7 @@ preserves the image aspect ratio. Use `Logo.PNG` to retrieve a caller-owned copy
 of the prepared PNG and the original pixel dimensions for another renderer.
 
 ![Module and build requirement Go 1.27.5](https://img.shields.io/badge/module%2Fbuild-Go%201.27.5-blue)
+![Source compatibility Go 1.27.5](https://img.shields.io/badge/source%20compatibility-Go%201.27.5-blue)
 
 Reusable Go Word documents with configurable report defaults and atomic publication.
 
@@ -14,6 +15,12 @@ Reusable Go Word documents with configurable report defaults and atomic publicat
 **Module/build requirement: Go 1.27.5.** The canonical `go.mod`, validation scripts
 and CI select this stable release, checked against the official Go feed
 and release history on 2026-12-10.
+
+
+**Verified source compatibility with the selected dependencies: Go 1.27.5.**
+The selected go-atomicfile release requires Go 1.27.5. A Go 1.27.4 probe
+that lowered only the root module directive stopped at that dependency.
+The selected graph is tested with Go 1.27.5 on Windows and Linux amd64.
 
 
 The small report path remains available:

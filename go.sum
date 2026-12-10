@@ -10,8 +10,8 @@ github.com/go-text/typesetting-utils v0.0.0-20260419141703-4ffe8874dabc h1:8FGo2
 github.com/go-text/typesetting-utils v0.0.0-20260419141703-4ffe8874dabc/go.mod h1:3/62I4La/HBRX9TcTpBj4eipLiwzf+vhI+7whTc9V7o=
 github.com/google/go-cmp v0.7.0 h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=
 github.com/google/go-cmp v0.7.0/go.mod h1:pXiqmnSA92OHEEa9HXL2W4E7lf9JzCmGVUdgjX3N/iU=
-github.com/marcuoli/go-atomicfile v0.1.1 h1:tWCXTirhcRkky3zB8ySvSbTbHq1wB2YmuVPEfNC0Bqg=
-github.com/marcuoli/go-atomicfile v0.1.1/go.mod h1:oxyzkV7nhNJDK/Ayjon2jnCg73CcW//QXeGfAJKkhSU=
+github.com/marcuoli/go-atomicfile v0.1.2 h1:W2y61c7oo7LEgNc/VG97nWPfBo23jXg84OQ4kVzs0xY=
+github.com/marcuoli/go-atomicfile v0.1.2/go.mod h1:wyfD8pX3Yulk1XfbniBsUEcJlE8PsKgkw9LesQKhJW4=
 github.com/mmonterroca/docxgo/v2 v2.17.0 h1:/yAIv+en6Avgfz315QKIgfo89ySXsDgxNrxbsFBdUxE=
 github.com/mmonterroca/docxgo/v2 v2.17.0/go.mod h1:Yc3h7M+sssxGMz51qQ8EHbfDb2NyleLbS+lZLH9Y0us=
 github.com/xo/okage v0.26.1 h1:sWrKuAvAViCgY0Gvy8WoG3LTMjtg9NWj5HbBlZCyVvw=

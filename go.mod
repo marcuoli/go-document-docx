@@ -8,7 +8,7 @@ require (
 	github.com/beevik/etree v1.8.1
 	github.com/go-filesystems/cfb v0.2.0
 	github.com/go-ole/go-ole v1.3.0
-	github.com/marcuoli/go-atomicfile v0.1.1
+	github.com/marcuoli/go-atomicfile v0.1.2
 	github.com/mmonterroca/docxgo/v2 v2.17.0
 	github.com/xo/okage v0.26.1
 	golang.org/x/image v0.49.0
