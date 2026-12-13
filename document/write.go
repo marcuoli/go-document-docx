@@ -154,6 +154,9 @@ func (d *Document) validate(ctx context.Context) error {
 		if t.FontSize != 0 && (t.FontSize < 12 || t.FontSize > 144) {
 			return fmt.Errorf("table font size must be zero or 12 to 144 half points")
 		}
+		if t.HeaderFontSize != 0 && (t.HeaderFontSize < 12 || t.HeaderFontSize > 144) {
+			return fmt.Errorf("table header font size must be zero or 12 to 144 half points")
+		}
 
 		grid := len(t.Widths)
 		if grid == 0 || grid > 32 {
@@ -659,6 +662,9 @@ func (d *Document) writeTable(ctx context.Context, b *strings.Builder, item bloc
 				style, color = "CodeHeader", appearance.HeaderTextColor
 			case header && color == "":
 				color = appearance.HeaderTextColor
+			}
+			if header && t.HeaderFontSize != 0 {
+				typography.Size = t.HeaderFontSize
 			}
 			if err := writeCellParagraph(ctx, b, style, c, color, typography, bookmarks); err != nil {
 				return err

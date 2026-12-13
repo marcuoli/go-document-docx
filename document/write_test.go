@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/xml"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -95,5 +96,106 @@ func TestParagraphWithNextUsesBodyStyleAndPaginationHints(t *testing.T) {
 	p := parts(t, out.Bytes())
 	if !strings.Contains(p["word/document.xml"], `<w:pStyle w:val="Lead"/>`) || !strings.Contains(p["word/styles.xml"], `<w:pPr><w:keepNext/><w:keepLines/></w:pPr>`) {
 		t.Fatal("purpose paragraph lacks pagination hints")
+	}
+}
+
+func TestTableHeaderFontSize(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		uniform    bool
+		size       int
+		headers    []string
+		headerRows [][]document.Cell
+		runsPerRow []int
+	}{
+		{
+			name: "plain header uses 6 points", size: 12,
+			headers: []string{"Label", "Value"}, runsPerRow: []int{2},
+		},
+		{
+			name: "uniform formatted headers use 6 points", uniform: true, size: 12,
+			headerRows: [][]document.Cell{
+				{{ColSpan: 2, Bold: true, Alignment: "center", ScreenTip: "Header detail", Runs: []document.CellRun{
+					{Text: "Group"}, {Text: " label", TextColor: "2E7D32", Italic: true},
+				}}},
+				{{Text: "Label", Bold: true}, {Text: "Value", Bold: true}},
+			},
+			runsPerRow: []int{2, 2},
+		},
+		{
+			name: "upper bound uses 72 points", size: 144,
+			headers: []string{"Label", "Value"}, runsPerRow: []int{2},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			render := func(size int) map[string]string {
+				d := fixture(t)
+				d.AddTable(document.Table{
+					FontSize: 18, HeaderFontSize: size,
+					Headers: tc.headers, HeaderRows: tc.headerRows,
+					Widths: []int{2600, 2400}, Rows: [][]document.Cell{{{Text: "Selected body", ColSpan: 2}}},
+				})
+				d.AddTable(document.Table{Headers: []string{"Other header"}, Widths: []int{5000},
+					Rows: [][]document.Cell{{{Text: "Other body"}}}})
+				d.CodeTableWithBodyStyle("Code header", "Code body",
+					document.CodeBodyStyle{Size: 14, LetterSpacingTwips: -9})
+				if tc.uniform {
+					d.UseUniformTableHeaders()
+				}
+				return parts(t, paragraphRunsDOCX(t, d))
+			}
+			before, after := render(0), render(tc.size)
+			oldRows := strings.Split(before["word/document.xml"], "<w:tr>")
+			newRows := strings.Split(after["word/document.xml"], "<w:tr>")
+			if len(oldRows) != 1+len(tc.runsPerRow)+5 || len(newRows) != len(oldRows) {
+				t.Fatal("expected selected, ordinary and code tables")
+			}
+			if !strings.Contains(oldRows[1+len(tc.runsPerRow)], `<w:sz w:val="18"/>`) {
+				t.Fatal("expected the body to use the original table size")
+			}
+			sizeMarkup := func(size int) string {
+				return fmt.Sprintf(`<w:sz w:val="%d"/><w:szCs w:val="%d"/>`, size, size)
+			}
+			for i, count := range tc.runsPerRow {
+				oldRow, newRow := oldRows[i+1], newRows[i+1]
+				wantOldCount := count
+				if tc.uniform {
+					wantOldCount = 0
+				}
+				if strings.Count(oldRow, sizeMarkup(18)) != wantOldCount ||
+					(tc.uniform && strings.Contains(oldRow, "<w:sz ")) {
+					t.Fatalf("header row %d changed zero-value precedence", i+1)
+				}
+				if strings.Count(newRow, sizeMarkup(tc.size)) != count ||
+					strings.Count(newRow, "<w:sz ") != count ||
+					!strings.Contains(newRow, "<w:tblHeader/>") {
+					t.Fatalf("header row %d has the wrong run sizes or no longer repeats", i+1)
+				}
+				if strings.ReplaceAll(newRow, sizeMarkup(tc.size), "") != strings.ReplaceAll(oldRow, sizeMarkup(18), "") {
+					t.Fatalf("header row %d changed formatting beyond its run sizes", i+1)
+				}
+			}
+			if oldRows[0] != newRows[0] ||
+				strings.Join(oldRows[1+len(tc.runsPerRow):], "<w:tr>") != strings.Join(newRows[1+len(tc.runsPerRow):], "<w:tr>") ||
+				before["word/styles.xml"] != after["word/styles.xml"] {
+				t.Fatal("header override changed other rows, code tables or document styles")
+			}
+		})
+	}
+}
+
+func TestInvalidTableHeaderFontSizeStopsBeforeWriting(t *testing.T) {
+	for _, size := range []int{-1, 11, 145} {
+		t.Run(fmt.Sprint(size), func(t *testing.T) {
+			t.Parallel()
+			d := fixture(t)
+			d.AddTable(document.Table{Headers: []string{"Label"}, Widths: []int{5000}, HeaderFontSize: size})
+			var output bytes.Buffer
+			err := d.Write(t.Context(), &output)
+			if err == nil || !strings.Contains(err.Error(), "table header font size") || output.Len() != 0 {
+				t.Fatalf("Write with header size %d emitted %d bytes, error = %v", size, output.Len(), err)
+			}
+		})
 	}
 }

@@ -81,6 +81,8 @@ The optional `Table.FontSize`, `CellRun.Italic` and `Cell.ScreenTip` fields are
 additive for keyed struct literals. External unkeyed `Table` or `CellRun` literals
 must be converted to keyed literals when upgrading to v0.7.0. Cell was already
 slice-bearing and non-comparable; existing ownership rules remain unchanged.
+`Table.HeaderFontSize` is also additive for keyed literals. External unkeyed
+`document.Table` literals need to switch to keyed fields when adopting it.
 
 ## Colored runs in body paragraphs
 
@@ -304,10 +306,11 @@ Compose keeps its existing signature and retains main-document tail spacing. Com
 
 ## Per-table font size
 
-Literal document.Table accepts FontSize in half-points; 14 means 7 points.
-Zero inherits the document's table styles. A nonzero value must be 12 through
-144 and applies to this table's header and body runs, including rich spans and
-complex-script text. Colors, emphasis, alignment and literal content remain
-independent. Other tables, code blocks and document-wide styles are unchanged.
-Write rejects invalid sizes before emitting bytes. Explicit sizes survive
-supported template composition; fonts and actual wrapping remain reader-dependent.
+Literal `document.Table` accepts `FontSize` and `HeaderFontSize` in half-points.
+For example, `HeaderFontSize: 12` sets that table's header runs to 6 points,
+including formatted repeating headers and headers in uniform mode. At zero,
+headers use `FontSize` in ordinary mode and the document's table style in
+uniform mode. Body runs continue to use `FontSize` or inherit the table style
+at zero. Explicit sizes apply to rich spans and complex-script text.
+`Write` accepts zero or values from 12 through 144 and rejects invalid sizes
+before emitting bytes. See the [grouped-table example](examples/grouped-table).

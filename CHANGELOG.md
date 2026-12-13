@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Allow a header-only font size on literal tables, including in uniform header mode (#83).
+
 - Refresh the Go toolchain and released dependencies, including docxgo security fixes (#81).
 
 - Set caller-supplied DOCX core properties after composition and optional Word field refresh (#79).
