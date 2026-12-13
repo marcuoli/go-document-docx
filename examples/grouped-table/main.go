@@ -33,7 +33,8 @@ func generate(path string) error {
 		return err
 	}
 	d.AddTable(document.Table{
-		Widths: []int{2050, 1500, 1500, 1500, 1500, 950},
+		HeaderFontSize: 12,
+		Widths:         []int{2050, 1500, 1500, 1500, 1500, 950},
 		HeaderRows: [][]document.Cell{
 			{{}, {Text: "Source", ColSpan: 2, Alignment: "center"}, {Text: "Target", ColSpan: 2, Alignment: "center"}, {}},
 			{{Text: "Property"}, {Text: "Time zone"}, {Text: "Clock"}, {Text: "Time zone"}, {Text: "Clock"}, {Text: "Result"}},

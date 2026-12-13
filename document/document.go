@@ -75,10 +75,15 @@ type Cell struct {
 // Every row covers the grid exactly, including any horizontal spans.
 // Rows stay together when they fit on a page. Rows taller than a page can split.
 type Table struct {
-	// FontSize optionally overrides header and body runs in half-points (12..144).
-	// With UseUniformTableHeaders it overrides only the body.
+	// FontSize optionally overrides body runs in half-points (12..144).
+	// It also sizes headers when uniform headers are disabled and
+	// HeaderFontSize is zero.
 	// Zero inherits Options.TableSize through the paragraph styles.
 	FontSize int
+	// HeaderFontSize optionally overrides header runs in half-points (12..144),
+	// including when UseUniformTableHeaders is enabled. Zero keeps the existing
+	// header size precedence. Body runs are unaffected.
+	HeaderFontSize int
 	// Headers supplies the single plain-text header row. Use either Headers
 	// or HeaderRows. Each string occupies one grid column.
 	Headers []string
