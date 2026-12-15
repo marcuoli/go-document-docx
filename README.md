@@ -14,7 +14,7 @@ Reusable Go Word documents with configurable report defaults and atomic publicat
 
 **Module/build requirement: Go 1.27.5.** The canonical `go.mod`, validation scripts
 and CI select this stable release, checked against the official Go feed
-and release history on 2026-12-10.
+and release history on 2026-12-15.
 
 
 **Verified source compatibility with the selected dependencies: Go 1.27.5.**
