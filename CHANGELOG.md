@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refresh docxgo, SVG rendering, and the selected Go module graph (#85).
+
 - Allow a header-only font size on literal tables, including in uniform header mode (#83).
 
 - Refresh the Go toolchain and released dependencies, including docxgo security fixes (#81).
