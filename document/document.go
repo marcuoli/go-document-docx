@@ -71,6 +71,9 @@ type Cell struct {
 	ColSpan int
 }
 
+// RowBandFill is the shared six-digit RGB fill for explicitly banded table rows.
+const RowBandFill = "E9E7E5"
+
 // Table contains repeating leading headers and a fixed grid of columns.
 // Every row covers the grid exactly, including any horizontal spans.
 // Rows stay together when they fit on a page. Rows taller than a page can split.
@@ -93,6 +96,10 @@ type Table struct {
 	// Rows supplies the body rows. A spanned cell consumes consecutive grid
 	// columns without placeholder cells.
 	Rows [][]Cell
+	// RowBands optionally selects the neutral fill for each body row. A false
+	// entry uses the normal body fill. Leave empty to use the default table
+	// appearance. Explicit cell tones take precedence. AddTable copies the slice.
+	RowBands []bool
 	// HeaderRows supplies leading formatted rows that Word repeats together.
 	// Each row covers the same grid as Rows. Leave Headers empty when this
 	// field is set. AddTable copies all rows, cells and runs.
@@ -217,6 +224,7 @@ func (d *Document) AddTable(table Table) {
 	owned := table
 	owned.Headers = slices.Clone(table.Headers)
 	owned.Widths = slices.Clone(table.Widths)
+	owned.RowBands = slices.Clone(table.RowBands)
 
 	owned.HeaderRows = cloneCellRows(table.HeaderRows)
 	owned.Rows = cloneCellRows(table.Rows)

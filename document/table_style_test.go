@@ -88,3 +88,45 @@ func TestTableAppearanceRejectsInvalidOptions(t *testing.T) {
 		})
 	}
 }
+
+func TestTableRowBandsOverrideDefaultAlternationAndPreserveCellTones(t *testing.T) {
+	options := report.Defaults()
+	d, err := document.New(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bands := []bool{false, false, true, true}
+	d.AddTable(document.Table{
+		Headers: []string{"Identity", "Value"}, Widths: []int{4000, 5746}, RowBands: bands,
+		Rows: [][]document.Cell{
+			{{Text: "A"}, {Text: "One"}},
+			{{Text: "A"}, {Text: "Two"}},
+			{{Text: "B"}, {Text: "Changed", Tone: document.Difference}},
+			{{Text: "B"}, {Text: "Unavailable", Tone: document.Unavailable}},
+		},
+	})
+	bands[0] = true
+	var output bytes.Buffer
+	if err := d.Write(context.Background(), &output); err != nil {
+		t.Fatal(err)
+	}
+	body := parts(t, output.Bytes())["word/document.xml"]
+	rows := strings.Split(body, "<w:tr>")[1:]
+	want := [][]string{
+		{options.TableStyle.HeaderFill, options.TableStyle.HeaderFill},
+		{options.TableStyle.BodyFill, options.TableStyle.BodyFill},
+		{options.TableStyle.BodyFill, options.TableStyle.BodyFill},
+		{document.RowBandFill, "FFF0D5"},
+		{document.RowBandFill, "EDEBE8"},
+	}
+	if len(rows) != len(want) {
+		t.Fatalf("row count = %d, want %d", len(rows), len(want))
+	}
+	for i, row := range rows {
+		fills := strings.Split(row, "w:fill="+string('"'))
+		if len(fills) != 3 || !strings.HasPrefix(fills[1], want[i][0]+string('"')) ||
+			!strings.HasPrefix(fills[2], want[i][1]+string('"')) {
+			t.Errorf("row %d has incorrect fills, want %v: %s", i, want[i], row)
+		}
+	}
+}
