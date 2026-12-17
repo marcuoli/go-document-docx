@@ -114,6 +114,7 @@ func (t Table) cellRows(yield func([]Cell) bool) {
 type block struct {
 	style, text     string
 	runs            []ParagraphRun
+	paragraphLayout ParagraphLayout
 	bookmarks       []string
 	table           *Table
 	pageBreak       bool

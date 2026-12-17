@@ -100,7 +100,12 @@ a leading # for a color override. The method copies its input, keeps the text
 literal and appends one body paragraph, even when called with no runs. As with
 `Paragraph`, `Write` checks text and document limits before sending output.
 `BookmarkNext` names the whole paragraph. The existing `Paragraph` and
-`ParagraphWithNext` methods retain their behavior. See the [runnable example](examples/paragraph-runs).
+`ParagraphWithNext` methods retain their behavior.
+
+Use `ParagraphRunsWithLayout` for a left indent, extra space after a paragraph,
+or the same pagination hints as `ParagraphWithNext`. Distances are in twips
+(20 twips per point). A zero layout
+produces the same result as `ParagraphRuns`. See the [runnable example](examples/paragraph-runs).
 
 ## Cell text colors
 
