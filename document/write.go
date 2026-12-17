@@ -174,6 +174,9 @@ func (d *Document) validate(ctx context.Context) error {
 		if len(t.Headers) != 0 && len(t.Headers) != grid {
 			return fmt.Errorf("table headers and widths must match")
 		}
+		if len(t.RowBands) != 0 && len(t.RowBands) != len(t.Rows) {
+			return fmt.Errorf("table row bands must match body rows")
+		}
 		width := 0
 		for _, w := range t.Widths {
 			if w <= 0 || w > d.options.PageWidth {
@@ -632,11 +635,15 @@ func (d *Document) writeTable(ctx context.Context, b *strings.Builder, item bloc
 			}
 			column += span
 			fill := appearance.BodyFill
-			if index%2 == 1 {
-				fill = appearance.AlternateFill
-			}
-			if header {
+			switch {
+			case header:
 				fill = appearance.HeaderFill
+			case len(t.RowBands) != 0:
+				if t.RowBands[index] {
+					fill = RowBandFill
+				}
+			case index%2 == 1:
+				fill = appearance.AlternateFill
 			}
 			if !header || !d.uniformTableHeaders {
 				if c.Tone == Difference {
