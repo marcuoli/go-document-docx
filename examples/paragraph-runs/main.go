@@ -26,6 +26,12 @@ func main() {
 		document.ParagraphRun{Text: "Validation passed. "},
 		document.ParagraphRun{Text: "✓", TextColor: "008000"},
 	)
+	d.ParagraphRunsWithLayout(
+		document.ParagraphLayout{LeftIndentTwips: 360, ExtraAfterTwips: 180, KeepNext: true},
+		document.ParagraphRun{Text: "Configuration verified. "},
+		document.ParagraphRun{Text: "✓", TextColor: "008000"},
+	)
+	d.Paragraph("Review the details before continuing.")
 	if _, err := publication.Publish(context.Background(), os.Args[1], false, d); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

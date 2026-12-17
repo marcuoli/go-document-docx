@@ -18,15 +18,18 @@ type ParagraphRun struct {
 // Like Paragraph it consumes pending BookmarkNext requests. Write checks text,
 // RGB colors and document limits before writing the DOCX.
 func (d *Document) ParagraphRuns(runs ...ParagraphRun) {
-	d.ParagraphRunsWithLayout(ParagraphLayout{}, runs...)
+	d.appendParagraph(block{style: "Normal", runs: slices.Clone(runs)})
 }
 
 // ParagraphLayout controls a body paragraph's left indent and additional
 // space after it in twips. Zero distances preserve the default formatting.
 type ParagraphLayout struct {
+	// LeftIndentTwips indents from the body paragraph's left margin.
 	LeftIndentTwips int
+	// ExtraAfterTwips adds to the default body paragraph after-spacing.
 	ExtraAfterTwips int
-	KeepNext        bool
+	// KeepNext keeps the paragraph's lines together and with the next paragraph.
+	KeepNext bool
 }
 
 // Validate rejects distances outside the supported nonnegative twip range.

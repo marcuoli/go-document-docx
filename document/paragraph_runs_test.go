@@ -137,6 +137,18 @@ func TestParagraphRunsWithLayout(t *testing.T) {
 	}
 }
 
+func TestParagraphRunsWithZeroLayoutMatchesLegacy(t *testing.T) {
+	legacy, styled := fixture(t), fixture(t)
+	runs := []document.ParagraphRun{{Text: "Status "}, {Text: "ready", TextColor: "008000"}}
+	legacy.BookmarkNext("status")
+	legacy.ParagraphRuns(runs...)
+	styled.BookmarkNext("status")
+	styled.ParagraphRunsWithLayout(document.ParagraphLayout{}, runs...)
+	if !bytes.Equal(paragraphRunsDOCX(t, legacy), paragraphRunsDOCX(t, styled)) {
+		t.Fatal("zero paragraph layout changed the DOCX")
+	}
+}
+
 func TestParagraphLayoutRejectsInvalidDistances(t *testing.T) {
 	for _, layout := range []document.ParagraphLayout{
 		{LeftIndentTwips: -1}, {ExtraAfterTwips: 31680}, {LeftIndentTwips: 31680},
