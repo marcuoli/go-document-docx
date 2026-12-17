@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add per-paragraph spacing, indentation and keep-with-next for colored body runs (#87).
 - Refresh docxgo, SVG rendering, and the selected Go module graph (#85).
 
 - Allow a header-only font size on literal tables, including in uniform header mode (#83).

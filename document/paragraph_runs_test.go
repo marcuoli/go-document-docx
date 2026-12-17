@@ -113,3 +113,39 @@ func paragraphRunsDOCX(t *testing.T, d *document.Document) []byte {
 	}
 	return b.Bytes()
 }
+
+func TestParagraphRunsWithLayout(t *testing.T) {
+	d := fixture(t)
+	d.BookmarkNext("layout")
+	d.ParagraphRunsWithLayout(document.ParagraphLayout{
+		LeftIndentTwips: 320, ExtraAfterTwips: 160, KeepNext: true,
+	}, document.ParagraphRun{Text: "marked", TextColor: "008000"})
+	d.ParagraphRuns(document.ParagraphRun{Text: "plain"})
+	data := paragraphRunsDOCX(t, d)
+	main := parts(t, data)["word/document.xml"]
+	for _, want := range []string{
+		`<w:pStyle w:val="Lead"/><w:spacing w:after="260"/><w:ind w:left="320"/>`,
+		`<w:pPr><w:pStyle w:val="Normal"/></w:pPr>`,
+		`<w:color w:val="008000"/>`,
+	} {
+		if !strings.Contains(main, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+	if nav := inspectNavigation(t, data); nav.Text["layout"] != "marked" {
+		t.Fatalf("layout lost the paragraph bookmark: %q", nav.Text["layout"])
+	}
+}
+
+func TestParagraphLayoutRejectsInvalidDistances(t *testing.T) {
+	for _, layout := range []document.ParagraphLayout{
+		{LeftIndentTwips: -1}, {ExtraAfterTwips: 31680}, {LeftIndentTwips: 31680},
+	} {
+		d := fixture(t)
+		d.ParagraphRunsWithLayout(layout, document.ParagraphRun{Text: "unrenderable"})
+		var out bytes.Buffer
+		if err := d.Write(t.Context(), &out); err == nil || out.Len() != 0 {
+			t.Fatalf("layout %+v: err=%v, %d bytes", layout, err, out.Len())
+		}
+	}
+}

@@ -123,6 +123,12 @@ func (d *Document) validate(ctx context.Context) error {
 			}
 		}
 		if b.table == nil {
+			if err := b.paragraphLayout.Validate(); err != nil {
+				return err
+			}
+			if b.paragraphLayout.LeftIndentTwips >= d.options.PageWidth-2*d.options.Margin {
+				return fmt.Errorf("paragraph indent leaves no space for the body text")
+			}
 			switch b.style {
 			case "Normal", "Lead", "Title", "Subtitle", "Heading1", "Heading2", "Heading3":
 			default:
@@ -332,6 +338,12 @@ func writeParagraph(ctx context.Context, b *strings.Builder, item block, color s
 	b.WriteString(`<w:p><w:pPr><w:pStyle w:val="` + item.style + `"/>`)
 	if item.pageBreakBefore {
 		b.WriteString(`<w:pageBreakBefore/>`)
+	}
+	if extra := item.paragraphLayout.ExtraAfterTwips; extra != 0 {
+		fmt.Fprintf(b, `<w:spacing w:after="%d"/>`, defaultParagraphAfterTwips+extra)
+	}
+	if indent := item.paragraphLayout.LeftIndentTwips; indent != 0 {
+		fmt.Fprintf(b, `<w:ind w:left="%d"/>`, indent)
 	}
 	b.WriteString(`</w:pPr>`)
 	for i, name := range item.bookmarks {
