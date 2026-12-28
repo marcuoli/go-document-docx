@@ -58,3 +58,24 @@ func Properties(parent *etree.Element, tag string) *etree.Element {
 	parent.InsertChildAt(0, p)
 	return p
 }
+
+// InsertBefore inserts node before the first matching direct child or appends
+// it when no successor exists. The caller defines the namespace and tag rules.
+func InsertBefore(parent, node *etree.Element, successor func(*etree.Element) bool) {
+	for _, child := range parent.ChildElements() {
+		if successor(child) {
+			parent.InsertChildAt(child.Index(), node)
+			return
+		}
+	}
+	parent.AddChild(node)
+}
+
+// InsertNumbering adds an abstractNum or num after its peers, keeping
+// definitions before instances and the optional cleanup identifier last.
+func InsertNumbering(root, node *etree.Element) {
+	InsertBefore(root, node, func(child *etree.Element) bool {
+		return child.NamespaceURI() == Word && (child.Tag == "numIdMacAtCleanup" ||
+			node.Tag == "abstractNum" && child.Tag == "num")
+	})
+}

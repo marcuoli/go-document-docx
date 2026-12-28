@@ -176,20 +176,9 @@ func (c *composer) numbering() error {
 	if len(opc.Elements(source.Root(), opc.Word, "numPicBullet")) > 0 || len(opc.Elements(source.Root(), opc.Word, "lvlPicBulletId")) > 0 {
 		return fmt.Errorf("closing-page picture bullets are unsupported")
 	}
-	maxAbstract, maxNum := -1, 0
-	for _, e := range opc.Elements(dest.Root(), opc.Word, "abstractNum") {
-		n, err := strconv.Atoi(opc.Attr(e, opc.Word, "abstractNumId"))
-		if err != nil {
-			return err
-		}
-		maxAbstract = max(maxAbstract, n)
-	}
-	for _, e := range opc.Elements(dest.Root(), opc.Word, "num") {
-		n, err := strconv.Atoi(opc.Attr(e, opc.Word, "numId"))
-		if err != nil {
-			return err
-		}
-		maxNum = max(maxNum, n)
+	maxAbstract, maxNum, err := opc.NumberingMaxima(dest.Root())
+	if err != nil {
+		return err
 	}
 	for _, e := range source.Root().ChildElements() {
 		switch e.Tag {
@@ -221,26 +210,10 @@ func (c *composer) numbering() error {
 		c.rewrite(cloned)
 		if e.Tag == "abstractNum" {
 			setAttr(cloned, opc.Word, "abstractNumId", c.abstractIDs[opc.Attr(e, opc.Word, "abstractNumId")])
-			inserted := false
-			for _, child := range dest.Root().ChildElements() {
-				if child.NamespaceURI() == opc.Word && (child.Tag == "num" || child.Tag == "numIdMacAtCleanup") {
-					dest.Root().InsertChildAt(child.Index(), cloned)
-					inserted = true
-					break
-				}
-			}
-			if !inserted {
-				dest.Root().AddChild(cloned)
-			}
 		} else {
 			setAttr(cloned, opc.Word, "numId", c.numIDs[opc.Attr(e, opc.Word, "numId")])
-			// The cleanup identifier is terminal in CT_Numbering.
-			if tail := opc.Child(dest.Root(), opc.Word, "numIdMacAtCleanup"); tail != nil {
-				dest.Root().InsertChildAt(tail.Index(), cloned)
-			} else {
-				dest.Root().AddChild(cloned)
-			}
 		}
+		opc.InsertNumbering(dest.Root(), cloned)
 	}
 	if err := c.dest.SetXML(destName, dest); err != nil {
 		return err

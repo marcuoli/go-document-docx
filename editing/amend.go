@@ -256,18 +256,10 @@ func compatibility(p *opc.Package) error {
 	compat := opc.Child(settings.Root(), opc.Word, "compat")
 	if compat == nil {
 		compat = etree.NewElement("w:compat")
-		inserted := false
 		later := map[string]bool{"docVars": true, "rsids": true, "mathPr": true, "themeFontLang": true, "clrSchemeMapping": true, "decimalSymbol": true, "listSeparator": true}
-		for _, e := range settings.Root().ChildElements() {
-			if later[e.Tag] {
-				settings.Root().InsertChildAt(e.Index(), compat)
-				inserted = true
-				break
-			}
-		}
-		if !inserted {
-			settings.Root().AddChild(compat)
-		}
+		opc.InsertBefore(settings.Root(), compat, func(child *etree.Element) bool {
+			return later[child.Tag]
+		})
 	}
 	flags := opc.Elements(compat, opc.Word, "doNotExpandShiftReturn")
 	if len(flags) == 0 {

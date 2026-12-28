@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Share numbering ID discovery and ordered XML insertion across editing and template composition (#94).
 - Verify the v0.3.0 scanner and package ownership registry in the offline maintainer gate (#94).
 
 - Bound document processing, validate package identities and enforce maintainer architecture checks (#92).

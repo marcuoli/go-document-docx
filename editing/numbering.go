@@ -67,20 +67,9 @@ func (d *Document) numbering(p *opc.Package, rels *etree.Document, nodes map[*Pa
 		return err
 	}
 	opc.WordPrefix(doc.Root())
-	maxAbstract, maxNum := -1, 0
-	for _, e := range opc.Elements(doc.Root(), opc.Word, "abstractNum") {
-		i, err := strconv.Atoi(opc.Attr(e, opc.Word, "abstractNumId"))
-		if err != nil {
-			return err
-		}
-		maxAbstract = max(maxAbstract, i)
-	}
-	for _, e := range opc.Elements(doc.Root(), opc.Word, "num") {
-		i, err := strconv.Atoi(opc.Attr(e, opc.Word, "numId"))
-		if err != nil {
-			return err
-		}
-		maxNum = max(maxNum, i)
+	maxAbstract, maxNum, err := opc.NumberingMaxima(doc.Root())
+	if err != nil {
+		return err
 	}
 	type sequence struct {
 		kind string
@@ -102,11 +91,7 @@ func (d *Document) numbering(p *opc.Package, rels *etree.Document, nodes map[*Pa
 			override.CreateAttr("w:ilvl", strconv.Itoa(restartLevel))
 			override.CreateElement("w:startOverride").CreateAttr("w:val", "1")
 		}
-		if tail := opc.Child(doc.Root(), opc.Word, "numIdMacAtCleanup"); tail != nil {
-			doc.Root().InsertChildAt(tail.Index(), num)
-		} else {
-			doc.Root().AddChild(num)
-		}
+		opc.InsertNumbering(doc.Root(), num)
 		return maxNum, nil
 	}
 	for _, kind := range []string{"bullet", "decimal"} {
@@ -132,17 +117,7 @@ func (d *Document) numbering(p *opc.Package, rels *etree.Document, nodes map[*Pa
 			ind.CreateAttr("w:left", strconv.Itoa((level+1)*720))
 			ind.CreateAttr("w:hanging", "360")
 		}
-		inserted := false
-		for _, child := range doc.Root().ChildElements() {
-			if child.NamespaceURI() == opc.Word && (child.Tag == "num" || child.Tag == "numIdMacAtCleanup") {
-				doc.Root().InsertChildAt(child.Index(), abs)
-				inserted = true
-				break
-			}
-		}
-		if !inserted {
-			doc.Root().AddChild(abs)
-		}
+		opc.InsertNumbering(doc.Root(), abs)
 		ids[sequence{kind: kind}], err = addInstance(maxAbstract, -1)
 		if err != nil {
 			return err
