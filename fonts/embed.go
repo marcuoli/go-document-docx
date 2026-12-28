@@ -137,7 +137,7 @@ func Embed(ctx context.Context, input []byte, faces []Face) ([]byte, error) {
 		name := ""
 		for i := 1; ; i++ {
 			name = fmt.Sprintf("word/fonts/font%d.odttf", i)
-			if _, exists := p.Parts[name]; !exists {
+			if !p.HasPart(name) {
 				break
 			}
 		}

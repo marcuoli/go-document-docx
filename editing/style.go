@@ -20,7 +20,7 @@ func (d *Document) ParagraphStyle(id, name, basedOn, font string, size int) (dom
 	if id == "" || name == "" || len(id) > 253 || id == basedOn {
 		return nil, fmt.Errorf("invalid paragraph style identity")
 	}
-	if d.native.StyleManager().HasStyle(id) {
+	if d.retainedStyles[id] || d.native.StyleManager().HasStyle(id) {
 		return nil, fmt.Errorf("paragraph style already exists")
 	}
 	if basedOn != "" && !d.native.StyleManager().HasStyle(basedOn) {

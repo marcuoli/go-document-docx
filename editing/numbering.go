@@ -88,8 +88,10 @@ func (d *Document) numbering(p *opc.Package, rels *etree.Document, nodes map[*Pa
 	}
 	ids := map[sequence]int{}
 	abstract := map[string]int{}
-	addInstance := func(abstractID, restartLevel int) int {
-		maxNum++
+	addInstance := func(abstractID, restartLevel int) (int, error) {
+		if err := opc.NextID(&maxNum); err != nil {
+			return 0, err
+		}
 		num := etree.NewElement("w:num")
 		num.CreateAttr("w:numId", strconv.Itoa(maxNum))
 		num.CreateElement("w:abstractNumId").CreateAttr("w:val", strconv.Itoa(abstractID))
@@ -105,10 +107,12 @@ func (d *Document) numbering(p *opc.Package, rels *etree.Document, nodes map[*Pa
 		} else {
 			doc.Root().AddChild(num)
 		}
-		return maxNum
+		return maxNum, nil
 	}
 	for _, kind := range []string{"bullet", "decimal"} {
-		maxAbstract++
+		if err := opc.NextID(&maxAbstract); err != nil {
+			return err
+		}
 		abstract[kind] = maxAbstract
 		abs := etree.NewElement("w:abstractNum")
 		abs.CreateAttr("w:abstractNumId", strconv.Itoa(maxAbstract))
@@ -139,7 +143,10 @@ func (d *Document) numbering(p *opc.Package, rels *etree.Document, nodes map[*Pa
 		if !inserted {
 			doc.Root().AddChild(abs)
 		}
-		ids[sequence{kind: kind}] = addInstance(maxAbstract, -1)
+		ids[sequence{kind: kind}], err = addInstance(maxAbstract, -1)
+		if err != nil {
+			return err
+		}
 	}
 	// Independent lists share format definitions, not counters. Returning to a
 	// parent sequence after nested items must continue that parent, not restart it.
@@ -151,7 +158,10 @@ func (d *Document) numbering(p *opc.Package, rels *etree.Document, nodes map[*Pa
 		if _, exists := ids[key]; exists {
 			continue
 		}
-		ids[key] = addInstance(abstract[key.kind], paragraph.listLevel)
+		ids[key], err = addInstance(abstract[key.kind], paragraph.listLevel)
+		if err != nil {
+			return err
+		}
 	}
 	for _, paragraph := range d.paragraphs {
 		if id, ok := ids[sequence{paragraph.listKind, paragraph.sequence}]; ok {

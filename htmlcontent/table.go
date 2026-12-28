@@ -191,15 +191,13 @@ func readTable(table *html.Node, options TableOptions) (Table, error) {
 			return Table{}, fmt.Errorf("ragged HTML table row %d", r)
 		}
 		values := []string{}
-		for c, cell := range row {
+		for _, cell := range row {
 			for _, name := range []string{"colspan", "rowspan"} {
 				if value := attr(cell, name); value != "" && value != "1" {
 					return Table{}, fmt.Errorf("HTML cell spans are unsupported")
 				}
 			}
-			if !seen[c] {
-				continue
-			}
+
 		}
 		for c, source := range selected {
 			cell := row[source]

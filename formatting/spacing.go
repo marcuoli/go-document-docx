@@ -34,15 +34,9 @@ func SetParagraphSpaceBefore(ctx context.Context, input []byte, twips int, style
 	if len(styleIDs) == 0 || len(styleIDs) > 256 {
 		return nil, fmt.Errorf("paragraph spacing requires 1-256 style IDs")
 	}
-	selected := make(map[string]bool, len(styleIDs))
-	for _, id := range styleIDs {
-		if len(id) > 1024 {
-			return nil, fmt.Errorf("paragraph style ID exceeds 1024 bytes")
-		}
-		if err := opc.Text(id); err != nil {
-			return nil, err
-		}
-		selected[id] = true
+	selected, err := styleSelection(styleIDs)
+	if err != nil {
+		return nil, err
 	}
 	pkg, err := opc.Read(ctx, input)
 	if err != nil {
@@ -76,7 +70,11 @@ func SetParagraphSpaceBefore(ctx context.Context, input []byte, twips int, style
 		if !checkedDefinitions {
 			// A direct twip value must not silently lose to inherited line units.
 			// Reject these definitions rather than alter shared styles/numbering.
-			for _, part := range []string{"word/styles.xml", "word/numbering.xml"} {
+			for _, kind := range []string{"styles", "numbering"} {
+				part, err := pkg.DocumentPart(kind, "word/"+kind+".xml")
+				if err != nil {
+					return nil, err
+				}
 				if _, ok := pkg.Parts[part]; !ok {
 					continue
 				}

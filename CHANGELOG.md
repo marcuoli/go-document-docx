@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Bound document processing, validate package identities and enforce maintainer architecture checks (#92).
+
 - Support caller-selected neutral shading for table body rows (#89).
 - Refresh Goldmark to v1.8.8.
 - Add per-paragraph spacing, indentation and keep-with-next for colored body runs (#87).

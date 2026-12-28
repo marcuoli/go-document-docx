@@ -106,15 +106,14 @@ func (d Data) Transpose() (Data, error) {
 
 // Limit returns at most count body rows. Zero means no rows, not an implicit default.
 func (d Data) Limit(count int) (Data, error) {
-	out, err := d.Clone()
-	if err != nil {
+	if err := d.validate(); err != nil {
 		return Data{}, err
 	}
 	if count < 0 {
 		return Data{}, fmt.Errorf("negative row limit")
 	}
-	out.Rows = out.Rows[:min(count, len(out.Rows))]
-	return out, nil
+	d.Rows = d.Rows[:min(count, len(d.Rows))]
+	return d.Clone()
 }
 
 // Shorten returns a Unicode-aware display value and its unchanged full value.

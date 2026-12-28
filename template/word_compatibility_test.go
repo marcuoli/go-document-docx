@@ -16,21 +16,38 @@ func TestComposeIsolatesStyleNamesAndRetainsSingleNoteParts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	styles, _ := p.XML("word/styles.xml")
+	styles, stylesErr := p.XML("word/styles.xml")
+	if stylesErr != nil {
+		t.Fatal(stylesErr)
+	}
 	normal := opc.Child(styles.Root(), opc.Word, "style")
 	normal.CreateElement("w:aliases").CreateAttr("w:val", "Body, review")
-	_ = p.SetXML("word/styles.xml", styles)
-	rels, _ := p.Relationships("word/document.xml")
+	if err := p.SetXML("word/styles.xml", styles); err != nil {
+		t.Fatal(err)
+	}
+	rels, relsErr := p.Relationships("word/document.xml")
+	if relsErr != nil {
+		t.Fatal(relsErr)
+	}
 	for _, kind := range []string{"footnotes", "endnotes"} {
 		name := "word/" + kind + ".xml"
 		p.Parts[name] = []byte(`<w:` + kind + ` xmlns:w="` + opc.Word + `"/>`)
-		_ = p.ContentType(name, "application/vnd.openxmlformats-officedocument.wordprocessingml."+kind+"+xml")
+		if err := p.ContentType(name, "application/vnd.openxmlformats-officedocument.wordprocessingml."+kind+"+xml"); err != nil {
+			t.Fatal(err)
+		}
 		opc.AddRelation(rels, kind, kind+".xml", "")
 	}
-	_ = p.SetXML(opc.RelName("word/document.xml"), rels)
-	number, _ := p.XML("word/numbering.xml")
+	if err := p.SetXML(opc.RelName("word/document.xml"), rels); err != nil {
+		t.Fatal(err)
+	}
+	number, numberErr := p.XML("word/numbering.xml")
+	if numberErr != nil {
+		t.Fatal(numberErr)
+	}
 	number.Root().CreateElement("w:numIdMacAtCleanup").CreateAttr("w:val", "1")
-	_ = p.SetXML("word/numbering.xml", number)
+	if err := p.SetXML("word/numbering.xml", number); err != nil {
+		t.Fatal(err)
+	}
 	var input bytes.Buffer
 	if err := p.Write(context.Background(), &input); err != nil {
 		t.Fatal(err)
@@ -43,7 +60,10 @@ func TestComposeIsolatesStyleNamesAndRetainsSingleNoteParts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, _ := out.XML("word/styles.xml")
+	s, sErr := out.XML("word/styles.xml")
+	if sErr != nil {
+		t.Fatal(sErr)
+	}
 	names := map[string]bool{}
 	for _, style := range s.Root().ChildElements() {
 		if style.Tag != "style" {
@@ -63,7 +83,10 @@ func TestComposeIsolatesStyleNamesAndRetainsSingleNoteParts(t *testing.T) {
 			}
 		}
 	}
-	r, _ := out.Relationships("word/document.xml")
+	r, rErr := out.Relationships("word/document.xml")
+	if rErr != nil {
+		t.Fatal(rErr)
+	}
 	for _, kind := range []string{"footnotes", "endnotes"} {
 		count := 0
 		for _, e := range r.Root().ChildElements() {
@@ -75,7 +98,10 @@ func TestComposeIsolatesStyleNamesAndRetainsSingleNoteParts(t *testing.T) {
 			t.Fatal("duplicate singleton note relationship", kind, count)
 		}
 	}
-	n, _ := out.XML("word/numbering.xml")
+	n, nErr := out.XML("word/numbering.xml")
+	if nErr != nil {
+		t.Fatal(nErr)
+	}
 	seenTail := false
 	for _, e := range n.Root().ChildElements() {
 		if e.Tag == "numIdMacAtCleanup" {
@@ -91,7 +117,10 @@ func TestComposeRejectsStyleDependentContentsFields(t *testing.T) {
 	base := blankPackage(t, "Main")
 	for _, complex := range []bool{false, true} {
 		source := blankPackage(t, "Closing")
-		xml, _ := source.XML("word/document.xml")
+		xml, xmlErr := source.XML("word/document.xml")
+		if xmlErr != nil {
+			t.Fatal(xmlErr)
+		}
 		body := opc.Child(xml.Root(), opc.Word, "body")
 		p := body.CreateElement("w:p")
 		if complex {
@@ -102,7 +131,9 @@ func TestComposeRejectsStyleDependentContentsFields(t *testing.T) {
 		} else {
 			p.CreateElement("w:fldSimple").CreateAttr("w:instr", `TOC \t "Custom Style,1"`)
 		}
-		_ = source.SetXML("word/document.xml", xml)
+		if err := source.SetXML("word/document.xml", xml); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := Compose(context.Background(), packageBytes(t, base), packageBytes(t, source)); err == nil {
 			t.Fatal("style-name field silently imported", complex)
 		}
@@ -113,14 +144,22 @@ func TestComposeNumberingWithOnlyCleanupIdentifier(t *testing.T) {
 	base := blankPackage(t, "Main")
 	number := opc.NewXML("numbering")
 	number.Root().CreateElement("w:numIdMacAtCleanup").CreateAttr("w:val", "1")
-	_ = base.SetXML("word/numbering.xml", number)
+	if err := base.SetXML("word/numbering.xml", number); err != nil {
+		t.Fatal(err)
+	}
 	source := examplePage(t, "List", color.RGBA{A: 255})
 	result, err := Compose(context.Background(), packageBytes(t, base), source)
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, _ := opc.Read(context.Background(), result)
-	n, _ := p.XML("word/numbering.xml")
+	p, pErr := opc.Read(context.Background(), result)
+	if pErr != nil {
+		t.Fatal(pErr)
+	}
+	n, nErr := p.XML("word/numbering.xml")
+	if nErr != nil {
+		t.Fatal(nErr)
+	}
 	children := n.Root().ChildElements()
 	if len(children) < 3 || children[len(children)-1].Tag != "numIdMacAtCleanup" {
 		t.Fatal("cleanup identifier is no longer terminal", n.Root().FullTag())
@@ -130,7 +169,10 @@ func TestComposeNumberingWithOnlyCleanupIdentifier(t *testing.T) {
 func TestComposeNormalizesStyleRunOrderWithoutChangingValues(t *testing.T) {
 	base := blankPackage(t, "Main")
 	// Model a source template that appended color/size after szCs and an extension.
-	styles, _ := base.XML("word/styles.xml")
+	styles, stylesErr := base.XML("word/styles.xml")
+	if stylesErr != nil {
+		t.Fatal(stylesErr)
+	}
 	style := opc.Child(styles.Root(), opc.Word, "style")
 	if old := opc.Child(style, opc.Word, "rPr"); old != nil {
 		style.RemoveChild(old)
@@ -142,15 +184,23 @@ func TestComposeNormalizesStyleRunOrderWithoutChangingValues(t *testing.T) {
 	extension.CreateAttr("w14:val", "tabular")
 	pr.CreateElement("w:color").CreateAttr("w:val", "123456")
 	pr.CreateElement("w:sz").CreateAttr("w:val", "19")
-	_ = base.SetXML("word/styles.xml", styles)
+	if err := base.SetXML("word/styles.xml", styles); err != nil {
+		t.Fatal(err)
+	}
 	sourceID := opc.Attr(style, opc.Word, "styleId")
 	input := packageBytes(t, base)
 	result, err := Compose(context.Background(), input, input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, _ := opc.Read(context.Background(), result)
-	s, _ := p.XML("word/styles.xml")
+	p, pErr := opc.Read(context.Background(), result)
+	if pErr != nil {
+		t.Fatal(pErr)
+	}
+	s, sErr := p.XML("word/styles.xml")
+	if sErr != nil {
+		t.Fatal(sErr)
+	}
 	checked := 0
 	for _, style := range opc.Elements(s.Root(), opc.Word, "style") {
 		id := opc.Attr(style, opc.Word, "styleId")
@@ -183,7 +233,10 @@ func TestComposeNormalizesStyleRunOrderWithoutChangingValues(t *testing.T) {
 	if checked != 2 {
 		t.Fatal("expected source and imported style definitions", checked)
 	}
-	original, _ := base.XML("word/styles.xml")
+	original, originalErr := base.XML("word/styles.xml")
+	if originalErr != nil {
+		t.Fatal(originalErr)
+	}
 	if opc.Child(opc.Child(original.Root(), opc.Word, "style"), opc.Word, "rPr").ChildElements()[0].Tag != "szCs" {
 		t.Fatal("source package changed")
 	}

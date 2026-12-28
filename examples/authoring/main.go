@@ -10,6 +10,7 @@ import (
 	"image/color"
 	"image/png"
 	"os"
+	"strings"
 
 	"github.com/marcuoli/go-document-docx/editing"
 	"github.com/marcuoli/go-document-docx/htmlcontent"
@@ -18,7 +19,6 @@ import (
 	"github.com/marcuoli/go-document-docx/report/actions"
 	"github.com/marcuoli/go-document-docx/tabledata"
 	doctemplate "github.com/marcuoli/go-document-docx/template"
-	"strings"
 )
 
 func main() {

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$GoExecutable = 'go', [switch]$Race, [switch]$Scan)
+param([string]$GoExecutable = 'go', [switch]$Race, [switch]$Scan, [switch]$Standards)
 $ErrorActionPreference = 'Stop'
 $project = Join-Path $(if ($env:DEVELOPMENT_ROOT) { $env:DEVELOPMENT_ROOT } elseif ($env:RUNNER_TEMP) { Join-Path $env:RUNNER_TEMP 'development' } else { 'V:\Development' }) 'go-document-docx'
 $run = [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss')
@@ -21,6 +21,14 @@ try {
     New-Item -ItemType Directory -Path $scratch, $output, $env:GOTMPDIR, $env:GOCACHE, $env:GOMODCACHE -Force | Out-Null
     $env:GOWORK = 'off'; $env:GOTOOLCHAIN = 'local'; $env:GOFLAGS = '-mod=readonly'; $env:CGO_ENABLED = '0'
     if ((& $GoExecutable env GOVERSION) -ne 'go1.27.5') { throw 'Go 1.27.5 is required' }
+    if ($Standards -or $env:GO_STANDARDS_CLI) {
+        $cli = $env:GO_STANDARDS_CLI
+        if (!$cli -or (Get-FileHash -LiteralPath $cli -Algorithm SHA256).Hash -ne '15B1B941D6CB05A5C62E6F616B63A46DEA4E15DEA29DDEDF9928D78C3784AA6B') {
+            throw 'Set GO_STANDARDS_CLI to the verified v0.1.0 Windows amd64 executable'
+        }
+        & $cli -root . -policy .go-standards.json
+        if ($LASTEXITCODE -ne 0) { throw 'Standards validation failed' }
+    }
     $goroot = & $GoExecutable env GOROOT
     $unformatted = @(& (Join-Path $goroot 'bin\gofmt.exe') -l .)
     if ($LASTEXITCODE -ne 0 -or $unformatted.Count) { throw "Formatting required: $unformatted" }

@@ -9,7 +9,7 @@ import (
 	docx "github.com/mmonterroca/docxgo/v2"
 )
 
-// A loaded template's style part is retained verbatim by the general writer.
+// Some compatible writers preserve styles verbatim, others emit used styles.
 // Serialize only helper-owned new styles through a fresh upstream document and
 // append those definitions to the retained part. Existing template styles remain
 // untouched; no third-party code or module cache is modified.
@@ -57,10 +57,17 @@ func (d *Document) amendStyles(ctx context.Context, p *opc.Package) error {
 	}
 	opc.WordPrefix(target.Root())
 	for _, style := range d.styles {
+		// ParagraphStyle already rejected identifiers present at Open. If the
+		// writer emitted this new definition itself, keep its complete formatting.
+		emitted := false
 		for _, existing := range opc.Elements(target.Root(), opc.Word, "style") {
 			if opc.Attr(existing, opc.Word, "styleId") == style.ID() {
-				return fmt.Errorf("new style conflicts with retained template style")
+				emitted = true
+				break
 			}
+		}
+		if emitted {
+			continue
 		}
 		found := false
 		for _, candidate := range opc.Elements(definitions.Root(), opc.Word, "style") {

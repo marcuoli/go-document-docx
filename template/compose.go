@@ -87,7 +87,7 @@ func ComposeWithOptions(ctx context.Context, main, closing []byte, options Compo
 			return nil, fmt.Errorf("closing-page reference fields are unsupported")
 		}
 	}
-	stylesPart, err := relatedPart(dest, "styles", "word/styles.xml")
+	stylesPart, err := dest.DocumentPart("styles", "word/styles.xml")
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +96,7 @@ func ComposeWithOptions(ctx context.Context, main, closing []byte, options Compo
 		candidate := fmt.Sprintf("Closing%d_", i)
 		used := bytes.Contains(dest.Parts[stylesPart], []byte(candidate))
 		for name := range dest.Parts {
-			if strings.HasPrefix(name, fmt.Sprintf("word/closing%d/", i)) {
+			if strings.HasPrefix(strings.ToLower(name), fmt.Sprintf("word/closing%d/", i)) {
 				used = true
 			}
 		}
@@ -140,13 +140,15 @@ func ComposeWithOptions(ctx context.Context, main, closing []byte, options Compo
 		}
 	}
 	bookmarkIDs, bookmarkNames := map[string]string{}, map[string]string{}
-	fallbackID := maxID + 1
+	fallbackID := maxID
 	for _, e := range opc.Elements(other, opc.Word, "bookmarkStart") {
 		oldID, oldName := opc.Attr(e, opc.Word, "id"), opc.Attr(e, opc.Word, "name")
 		if oldID == "" || oldName == "" || bookmarkIDs[oldID] != "" || bookmarkNames[navigation.BookmarkKey(oldName)] != "" {
 			return nil, fmt.Errorf("invalid closing bookmark")
 		}
-		maxID++
+		if err := opc.NextID(&maxID); err != nil {
+			return nil, err
+		}
 		bookmarkIDs[oldID] = strconv.Itoa(maxID)
 		name := oldName
 		tipBookmark := navigation.IsCellScreenTipBookmark(name)
@@ -170,7 +172,9 @@ func ComposeWithOptions(ctx context.Context, main, closing []byte, options Compo
 			default:
 				name = fmt.Sprintf("%sbookmark_%d", prefix, fallbackID)
 			}
-			fallbackID++
+			if err := opc.NextID(&fallbackID); err != nil {
+				return nil, err
+			}
 		}
 		names[navigation.BookmarkKey(name)] = true
 		bookmarkNames[navigation.BookmarkKey(oldName)] = name
@@ -235,7 +239,9 @@ func ComposeWithOptions(ctx context.Context, main, closing []byte, options Compo
 				}
 			}
 			if e.Tag == "docPr" || e.Tag == "cNvPr" {
-				drawingID++
+				if err := opc.NextID(&drawingID); err != nil {
+					return nil, err
+				}
 				e.CreateAttr("id", strconv.Itoa(drawingID))
 			}
 		}

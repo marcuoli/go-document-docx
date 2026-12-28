@@ -1,0 +1,77 @@
+{
+  "includeTests": false,
+  "noReplace": true,
+  "rules": [
+    {
+      "id": "completion",
+      "kind": "exit-zero"
+    },
+    {
+      "id": "no-dot",
+      "kind": "dot",
+      "values": [
+        "*"
+      ]
+    },
+    {
+      "id": "offline",
+      "kind": "imports",
+      "values": [
+        "net/http",
+        "os/exec"
+      ]
+    },
+    {
+      "id": "legacy",
+      "kind": "transitive",
+      "in": [
+        "examples/report"
+      ],
+      "values": [
+        "editing",
+        "github.com/beevik/etree",
+        "github.com/go-filesystems/cfb",
+        "github.com/mmonterroca/docxgo/v2",
+        "golang.org/x/net/html"
+      ]
+    },
+    {
+      "id": "comments",
+      "kind": "docs"
+    },
+    {
+      "id": "automation",
+      "kind": "prefix",
+      "values": [
+        "github.com/go-ole/"
+      ],
+      "except": [
+        "word"
+      ],
+      "reason": "Desktop automation belongs to the Word adapter."
+    },
+    {
+      "id": "consumer",
+      "kind": "contains",
+      "values": [
+        ".lan.",
+        "/go-oracle-"
+      ]
+    },
+    {
+      "id": "literal",
+      "kind": "transitive",
+      "in": [
+        "document",
+        "publication"
+      ],
+      "values": [
+        "editing",
+        "github.com/beevik/etree",
+        "github.com/go-filesystems/cfb",
+        "github.com/mmonterroca/docxgo/v2",
+        "golang.org/x/net/html"
+      ]
+    }
+  ]
+}

@@ -81,17 +81,39 @@ func Append(ctx context.Context, doc *editing.Document, reader io.Reader, option
 			if err != nil {
 				return err
 			}
-			if err := inline(ctx, p, n, editing.TextStyle{}, options); err != nil {
-				return err
-			}
+			// A nested list interrupts the item. Text after it is a continuation,
+			// not part of the text preceding the nested list or a new numbered item.
 			for c := n.FirstChild; c != nil; c = c.NextSibling {
 				if c.Type == html.ElementNode && (c.Data == "ul" || c.Data == "ol") {
 					if err := block(c, level+1, nil); err != nil {
 						return err
 					}
+					p = nil
+					continue
+				}
+				if c.Type != html.ElementNode && c.Type != html.TextNode {
+					continue
+				}
+				if p == nil {
+					if c.Type == html.TextNode && strings.TrimSpace(c.Data) == "" {
+						continue
+					}
+					p, err = doc.Paragraph("", editing.ParagraphOptions{})
+					if err != nil {
+						return err
+					}
+				}
+				if err := inlineRange(ctx, p, c, c.NextSibling, editing.TextStyle{}, options); err != nil {
+					return err
 				}
 			}
 			return nil
+		case "a":
+			p, err := doc.Paragraph("", editing.ParagraphOptions{})
+			if err != nil {
+				return err
+			}
+			return inlineRange(ctx, p, n, n.NextSibling, editing.TextStyle{}, options)
 		case "p", "pre", "blockquote":
 			p, err := doc.Paragraph("", editing.ParagraphOptions{})
 			if err != nil {
@@ -133,7 +155,10 @@ func Append(ctx context.Context, doc *editing.Document, reader io.Reader, option
 	return block(root, 0, nil)
 }
 func inline(ctx context.Context, p *editing.Paragraph, n *html.Node, style editing.TextStyle, options Options) error {
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
+	return inlineRange(ctx, p, n.FirstChild, nil, style, options)
+}
+func inlineRange(ctx context.Context, p *editing.Paragraph, start, stop *html.Node, style editing.TextStyle, options Options) error {
+	for c := start; c != stop; c = c.NextSibling {
 		if err := ctx.Err(); err != nil {
 			return err
 		}

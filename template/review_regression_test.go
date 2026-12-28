@@ -18,8 +18,13 @@ import (
 
 func blankPackage(t *testing.T, text string) *opc.Package {
 	t.Helper()
-	d, _ := editing.New(report.Defaults())
-	_, _ = d.Paragraph(text, editing.ParagraphOptions{})
+	d, dErr := editing.New(report.Defaults())
+	if dErr != nil {
+		t.Fatal(dErr)
+	}
+	if _, err := d.Paragraph(text, editing.ParagraphOptions{}); err != nil {
+		t.Fatal(err)
+	}
 	var b bytes.Buffer
 	if err := d.Write(context.Background(), &b); err != nil {
 		t.Fatal(err)
@@ -46,7 +51,10 @@ func TestClosingBodyLocalNamespaceSurvives(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, _ := opc.Read(context.Background(), out)
+	p, pErr := opc.Read(context.Background(), out)
+	if pErr != nil {
+		t.Fatal(pErr)
+	}
 	xml, err := p.XML("word/document.xml")
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +74,10 @@ func TestSplitReferenceFieldsAndPictureBulletsRejected(t *testing.T) {
 	for _, kind := range []string{"field", "picture"} {
 		closing := blankPackage(t, "Closing")
 		if kind == "field" {
-			xml, _ := closing.XML("word/document.xml")
+			xml, xmlErr := closing.XML("word/document.xml")
+			if xmlErr != nil {
+				t.Fatal(xmlErr)
+			}
 			body := opc.Child(xml.Root(), opc.Word, "body")
 			p := etree.NewElement("w:p")
 			p.CreateElement("w:r").CreateElement("w:fldChar").CreateAttr("w:fldCharType", "begin")
@@ -117,20 +128,30 @@ func TestDefaultsMergeUsesSchemaOrderAndInheritedNamespaces(t *testing.T) {
 func TestEmbeddedClosingFontHasReachableFontTable(t *testing.T) {
 	main := blankPackage(t, "Main")
 	delete(main.Parts, "word/fontTable.xml")
-	rel, _ := main.Relationships("word/document.xml")
+	rel, relErr := main.Relationships("word/document.xml")
+	if relErr != nil {
+		t.Fatal(relErr)
+	}
 	for _, r := range rel.Root().ChildElements() {
 		if strings.HasSuffix(r.SelectAttrValue("Type", ""), "/fontTable") {
 			rel.Root().RemoveChild(r)
 		}
 	}
-	_ = main.SetXML(opc.RelName("word/document.xml"), rel)
-	types, _ := main.XML("[Content_Types].xml")
+	if err := main.SetXML(opc.RelName("word/document.xml"), rel); err != nil {
+		t.Fatal(err)
+	}
+	types, typesErr := main.XML("[Content_Types].xml")
+	if typesErr != nil {
+		t.Fatal(typesErr)
+	}
 	for _, e := range types.Root().ChildElements() {
 		if e.SelectAttrValue("PartName", "") == "/word/fontTable.xml" {
 			types.Root().RemoveChild(e)
 		}
 	}
-	_ = main.SetXML("[Content_Types].xml", types)
+	if err := main.SetXML("[Content_Types].xml", types); err != nil {
+		t.Fatal(err)
+	}
 	fake := make([]byte, 64)
 	copy(fake, []byte{0, 1, 0, 0})
 	binary.BigEndian.PutUint16(fake[4:6], 1)
@@ -145,8 +166,14 @@ func TestEmbeddedClosingFontHasReachableFontTable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	merged, _ := opc.Read(context.Background(), out)
-	relationships, _ := merged.Relationships("word/document.xml")
+	merged, mergedErr := opc.Read(context.Background(), out)
+	if mergedErr != nil {
+		t.Fatal(mergedErr)
+	}
+	relationships, relationshipsErr := merged.Relationships("word/document.xml")
+	if relationshipsErr != nil {
+		t.Fatal(relationshipsErr)
+	}
 	found := false
 	for _, r := range relationships.Root().ChildElements() {
 		if strings.HasSuffix(r.SelectAttrValue("Type", ""), "/fontTable") {
@@ -164,7 +191,10 @@ func TestEmbeddedClosingFontHasReachableFontTable(t *testing.T) {
 func TestStrictTemplatesRejectExcludedAndFieldAdjacentText(t *testing.T) {
 	for _, fragmented := range []bool{false, true} {
 		p := blankPackage(t, "Closing")
-		xml, _ := p.XML("word/document.xml")
+		xml, xmlErr := p.XML("word/document.xml")
+		if xmlErr != nil {
+			t.Fatal(xmlErr)
+		}
 		paragraph := opc.Elements(xml.Root(), opc.Word, "p")[0]
 		for _, child := range paragraph.ChildElements() {
 			paragraph.RemoveChild(child)
@@ -175,16 +205,31 @@ func TestStrictTemplatesRejectExcludedAndFieldAdjacentText(t *testing.T) {
 		} else {
 			paragraph.CreateElement("w:r").CreateElement("w:delText").SetText("{{NAME}}")
 		}
-		_ = p.SetXML("word/document.xml", xml)
+		if err := p.SetXML("word/document.xml", xml); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := Render(context.Background(), packageBytes(t, p), map[string]string{"NAME": "Value"}, Options{Document: report.Defaults()}); err == nil {
 			t.Fatal("excluded placeholder accepted", fragmented)
 		}
 	}
-	d, _ := editing.New(report.Defaults())
-	p, _ := d.Paragraph("", editing.ParagraphOptions{})
-	r, _ := p.Native().AddRun()
-	_ = r.AddField(docx.NewPageNumberField())
-	_ = p.Append("{{NAME}}", editing.TextStyle{})
+	d, dErr := editing.New(report.Defaults())
+	if dErr != nil {
+		t.Fatal(dErr)
+	}
+	p, pErr := d.Paragraph("", editing.ParagraphOptions{})
+	if pErr != nil {
+		t.Fatal(pErr)
+	}
+	r, rErr := p.Native().AddRun()
+	if rErr != nil {
+		t.Fatal(rErr)
+	}
+	if err := r.AddField(docx.NewPageNumberField()); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Append("{{NAME}}", editing.TextStyle{}); err != nil {
+		t.Fatal(err)
+	}
 	var input bytes.Buffer
 	// Use the supported upstream writer for this admitted template fixture: the
 	// editor deliberately rejects helper styling after fields rather than misbinding it.
@@ -196,15 +241,22 @@ func TestStrictTemplatesRejectExcludedAndFieldAdjacentText(t *testing.T) {
 	}
 }
 func TestMoreThanTenLiteralTokensDoNotOverlap(t *testing.T) {
-	d, _ := editing.New(report.Defaults())
+	d, dErr := editing.New(report.Defaults())
+	if dErr != nil {
+		t.Fatal(dErr)
+	}
 	values := map[string]string{}
 	for i := 0; i < 15; i++ {
 		key := fmt.Sprintf("KEY_%d", i)
 		values[key] = fmt.Sprintf("Value_%d", i)
-		_, _ = d.Paragraph("{{"+key+"}}", editing.ParagraphOptions{})
+		if _, err := d.Paragraph("{{"+key+"}}", editing.ParagraphOptions{}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	var input bytes.Buffer
-	_ = d.Write(context.Background(), &input)
+	if err := d.Write(context.Background(), &input); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := Render(context.Background(), input.Bytes(), values, Options{Document: report.Defaults()}); err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +266,10 @@ func TestRepeatedComposeWithCustomStylesPart(t *testing.T) {
 	main := blankPackage(t, "Main")
 	main.Parts["word/customStyles.xml"] = main.Parts["word/styles.xml"]
 	delete(main.Parts, "word/styles.xml")
-	relations, _ := main.Relationships("word/document.xml")
+	relations, relationsErr := main.Relationships("word/document.xml")
+	if relationsErr != nil {
+		t.Fatal(relationsErr)
+	}
 	for _, r := range relations.Root().ChildElements() {
 		if strings.HasSuffix(r.SelectAttrValue("Type", ""), "/styles") {
 			r.CreateAttr("Target", "customStyles.xml")
@@ -235,7 +290,10 @@ func TestRepeatedComposeWithCustomStylesPart(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	output, _ := opc.Read(context.Background(), result)
+	output, outputErr := opc.Read(context.Background(), result)
+	if outputErr != nil {
+		t.Fatal(outputErr)
+	}
 	styles, err := output.XML("word/customStyles.xml")
 	if err != nil {
 		t.Fatal(err)
