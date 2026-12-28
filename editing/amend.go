@@ -3,13 +3,13 @@ package editing
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/beevik/etree"
 	"github.com/marcuoli/go-document-docx/internal/navigation"
 	"github.com/marcuoli/go-document-docx/internal/opc"
+	"github.com/mmonterroca/docxgo/v2/domain"
 )
 
 var paragraphOrder = opc.ParagraphOrder
@@ -74,13 +74,23 @@ func (d *Document) amend(ctx context.Context, p *opc.Package) error {
 			maxID = max(maxID, id)
 		}
 	}
+	// Native callers can interleave paragraphs and tables with helper-owned
+	// nodes. Index the serialized positions once instead of rescanning per helper.
+	paragraphIndex := make(map[domain.Paragraph]int, len(natives))
+	for i, p := range natives {
+		paragraphIndex[p] = i
+	}
+	tableIndex := make(map[domain.Table]int, len(nativeTables))
+	for i, t := range nativeTables {
+		tableIndex[t] = i
+	}
 	ownNodes := map[*Paragraph]*etree.Element{}
 	for _, paragraph := range d.paragraphs {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		index := slices.Index(natives, paragraph.native)
-		if index < 0 {
+		index, ok := paragraphIndex[paragraph.native]
+		if !ok {
 			return fmt.Errorf("paragraph helper no longer belongs to document")
 		}
 		node := paragraphs[index]
@@ -95,7 +105,9 @@ func (d *Document) amend(ctx context.Context, p *opc.Package) error {
 				return fmt.Errorf("duplicate bookmark %q", paragraph.bookmark)
 			}
 			names[key] = paragraph.bookmark
-			maxID++
+			if err := opc.NextID(&maxID); err != nil {
+				return err
+			}
 			start := etree.NewElement("w:bookmarkStart")
 			start.CreateAttr("w:id", strconv.Itoa(maxID))
 			start.CreateAttr("w:name", paragraph.bookmark)
@@ -165,8 +177,8 @@ func (d *Document) amend(ctx context.Context, p *opc.Package) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		index := slices.Index(nativeTables, table.native)
-		if index < 0 {
+		index, ok := tableIndex[table.native]
+		if !ok {
 			return fmt.Errorf("table helper no longer belongs to document")
 		}
 		if err := table.amend(tables[index], &maxID, names, relations); err != nil {

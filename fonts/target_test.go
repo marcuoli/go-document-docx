@@ -3,12 +3,12 @@ package fonts
 import (
 	"bytes"
 	"context"
-	"github.com/marcuoli/go-document-docx/document"
-	"github.com/marcuoli/go-document-docx/report"
 	"strings"
 	"testing"
 
+	"github.com/marcuoli/go-document-docx/document"
 	"github.com/marcuoli/go-document-docx/internal/opc"
+	"github.com/marcuoli/go-document-docx/report"
 )
 
 func TestExistingFontTableTargetIsUsed(t *testing.T) {
@@ -32,7 +32,10 @@ func TestExistingFontTableTargetIsUsed(t *testing.T) {
 	if err := p.SetXML(opc.RelName("word/document.xml"), rel); err != nil {
 		t.Fatal(err)
 	}
-	types, _ := p.XML("[Content_Types].xml")
+	types, typesErr := p.XML("[Content_Types].xml")
+	if typesErr != nil {
+		t.Fatal(typesErr)
+	}
 	for _, e := range types.Root().ChildElements() {
 		if e.SelectAttrValue("PartName", "") == "/word/fontTable.xml" {
 			e.CreateAttr("PartName", "/"+custom)
@@ -46,7 +49,10 @@ func TestExistingFontTableTargetIsUsed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, _ := opc.Read(context.Background(), output)
+	out, outErr := opc.Read(context.Background(), output)
+	if outErr != nil {
+		t.Fatal(outErr)
+	}
 	if _, exists := out.Parts["word/fontTable.xml"]; exists {
 		t.Fatal("created unreachable font table")
 	}
@@ -74,7 +80,10 @@ func TestExistingFontTableTargetIsUsed(t *testing.T) {
 
 func baseDocument(t *testing.T) []byte {
 	t.Helper()
-	d, _ := document.New(report.Defaults())
+	d, dErr := document.New(report.Defaults())
+	if dErr != nil {
+		t.Fatal(dErr)
+	}
 	d.Paragraph("Synthetic font package")
 	var b bytes.Buffer
 	if err := d.Write(context.Background(), &b); err != nil {

@@ -3,14 +3,39 @@ package htmlcontent
 import (
 	"bytes"
 	"context"
-	"github.com/marcuoli/go-document-docx/internal/opc"
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/marcuoli/go-document-docx/editing"
+	"github.com/marcuoli/go-document-docx/internal/opc"
 	"github.com/marcuoli/go-document-docx/report"
 )
 
+func TestStandaloneAnchorAndListContinuation(t *testing.T) {
+	d, err := editing.New(report.Defaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Append(t.Context(), d, strings.NewReader(`<div><a href="https://example.org/">site</a></div><ol><li>before<ul><li>nested</li></ul>after</li></ol>`), Options{}); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := d.Write(t.Context(), &out); err != nil {
+		t.Fatal(err)
+	}
+	p, err := opc.Read(t.Context(), out.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(p.Parts["word/document.xml"])
+	if !strings.Contains(body, "w:hyperlink") || !bytes.Contains(p.Parts["word/_rels/document.xml.rels"], []byte("https://example.org/")) {
+		t.Fatal("anchor lost")
+	}
+	if i, j, k := strings.Index(body, ">before<"), strings.Index(body, ">nested<"), strings.Index(body, ">after<"); i < 0 || i >= j || j >= k {
+		t.Fatal(i, j, k)
+	}
+}
 func TestHeaderlessSelectionPreservesFirstEvidenceRow(t *testing.T) {
 	markup := "<table id='evidence'><tr><td>first</td><td>9007199254740993</td></tr><tr><td>second</td><td>null</td></tr></table>"
 	result, err := ReadTable(context.Background(), strings.NewReader(markup), Selector{ID: "evidence"}, TableOptions{HeaderlessHeaders: []string{"Name", "Value"}, Select: []int{1, 0}, OverrideHeaders: []string{"Amount", "Identity"}})
@@ -133,5 +158,53 @@ func TestIndependentHTMLListsRestartAndResumeOuterSequence(t *testing.T) {
 		if !found {
 			t.Fatal("independent list lacks explicit restart", text)
 		}
+	}
+}
+
+func TestLinkedImageRequiresResolver(t *testing.T) {
+	for _, markup := range []string{
+		`<a href="https://example.org"><span><img src="logo"></span>Label</a>`,
+		`<p><a href="https://example.org"><img src="logo">Label</a></p>`,
+	} {
+		for _, resolve := range []bool{false, true} {
+			d, err := editing.New(report.Defaults())
+			if err != nil {
+				t.Fatal(err)
+			}
+			opts := Options{}
+			want := "HTML image requires a caller resolver"
+			if resolve {
+				want = "resolver saw logo"
+				opts.Image = func(_ context.Context, src string) ([]byte, error) {
+					return nil, fmt.Errorf("resolver saw %s", src)
+				}
+			}
+			if err := Append(t.Context(), d, strings.NewReader(markup), opts); err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("%s: got %v, want %s", markup, err, want)
+			}
+		}
+	}
+}
+
+func TestListWrappedInInlineLinkPreservesDetail(t *testing.T) {
+	d, err := editing.New(report.Defaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const markup = `<ul><li><a href="https://example.org">Label<ul><li>Detail</li></ul></a>Tail</li></ul>`
+	if err := Append(t.Context(), d, strings.NewReader(markup), Options{}); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := d.Write(t.Context(), &out); err != nil {
+		t.Fatal(err)
+	}
+	p, err := opc.Read(t.Context(), out.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(p.Parts["word/document.xml"])
+	if i, j, k := strings.Index(body, "Label"), strings.Index(body, "Detail"), strings.Index(body, "Tail"); i < 0 || i >= j || j >= k || strings.Count(body, "Detail") != 1 {
+		t.Fatalf("wrapped list content lost, reordered or repeated: %s", body)
 	}
 }

@@ -1,8 +1,9 @@
 package report
 
 import (
-	"github.com/marcuoli/go-document-docx/document"
 	"strings"
+
+	"github.com/marcuoli/go-document-docx/document"
 )
 
 // Finding carries caller-authored report text. Status has no policy semantics.

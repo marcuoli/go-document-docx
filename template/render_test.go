@@ -12,13 +12,39 @@ import (
 	"github.com/marcuoli/go-document-docx/report"
 )
 
+func TestRepeatedImageBudget(t *testing.T) {
+	p := textPackage(t, strings.Repeat("<w:p><w:r><w:t>{{PIC}}</w:t></w:r></w:p>", 257))
+	_, err := Render(t.Context(), packageBytes(t, p), nil, Options{Document: report.Defaults(), Images: map[string]Image{"PIC": {Data: make([]byte, 1<<20)}}})
+	if err == nil || !strings.Contains(err.Error(), "images exceed") {
+		t.Fatalf("expected rejection before decoding: %v", err)
+	}
+}
+func TestDenseInlineValues(t *testing.T) {
+	p := textPackage(t, "<w:p><w:r><w:t>"+strings.Repeat("é{{X}}", 4096)+"</w:t></w:r></w:p>")
+	out, err := RenderText(t.Context(), packageBytes(t, p), map[string]string{"X": "{{Y}}"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := opc.Read(t.Context(), out)
+	if err != nil || !bytes.Contains(got.Parts["word/document.xml"], []byte(strings.Repeat("é{{Y}}", 4096))) {
+		t.Fatal("replacement lost", err)
+	}
+}
 func TestStrictLiteralTemplateAcrossRuns(t *testing.T) {
-	d, _ := editing.New(report.Defaults())
-	p, _ := d.Paragraph("Customer {{ NA", editing.ParagraphOptions{})
+	d, dErr := editing.New(report.Defaults())
+	if dErr != nil {
+		t.Fatal(dErr)
+	}
+	p, pErr := d.Paragraph("Customer {{ NA", editing.ParagraphOptions{})
+	if pErr != nil {
+		t.Fatal(pErr)
+	}
 	if err := p.Append("ME }}", editing.TextStyle{}); err != nil {
 		t.Fatal(err)
 	}
-	_, _ = d.Paragraph("Literal {{OTHER}}", editing.ParagraphOptions{})
+	if _, err := d.Paragraph("Literal {{OTHER}}", editing.ParagraphOptions{}); err != nil {
+		t.Fatal(err)
+	}
 	var b bytes.Buffer
 	if err := d.Write(context.Background(), &b); err != nil {
 		t.Fatal(err)
@@ -31,7 +57,10 @@ func TestStrictLiteralTemplateAcrossRuns(t *testing.T) {
 	if !bytes.Equal(original, b.Bytes()) {
 		t.Fatal("input changed")
 	}
-	pkg, _ := opc.Read(context.Background(), got)
+	pkg, pkgErr := opc.Read(context.Background(), got)
+	if pkgErr != nil {
+		t.Fatal(pkgErr)
+	}
 	body := string(pkg.Parts["word/document.xml"])
 	if !strings.Contains(body, "&lt;Example &amp; Co&gt; {{OTHER}}") || !strings.Contains(body, "Exact 9007199254740993") {
 		t.Fatal("literal substitution failed", body)
@@ -41,13 +70,20 @@ func TestStrictLiteralTemplateAcrossRuns(t *testing.T) {
 	}
 }
 func TestUnsupportedTemplateProgramsFail(t *testing.T) {
-	for _, text := range []string{"{% for item in rows %}", "{{ NAME | safe }}", "{{broken"} {
-		d, _ := editing.New(report.Defaults())
-		_, _ = d.Paragraph(text, editing.ParagraphOptions{})
+	for text, want := range map[string]string{"{% for item in rows %}": "executable template controls", "{{ NAME | safe }}": "unsupported template expression", "{{broken": "unclosed template placeholder"} {
+		d, err := editing.New(report.Defaults())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = d.Paragraph(text, editing.ParagraphOptions{}); err != nil {
+			t.Fatal(err)
+		}
 		var b bytes.Buffer
-		_ = d.Write(context.Background(), &b)
-		if _, err := Render(context.Background(), b.Bytes(), nil, Options{Document: report.Defaults()}); err == nil {
-			t.Fatal(text)
+		if err = d.Write(t.Context(), &b); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = Render(t.Context(), b.Bytes(), nil, Options{Document: report.Defaults()}); err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("%s: %v", text, err)
 		}
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/marcuoli/go-document-docx/internal/stream"
 	"github.com/marcuoli/go-document-docx/publication"
 )
 
@@ -25,7 +26,7 @@ type Options struct {
 
 // WithUpdatedFields wraps source without modifying it. On Write it stages a DOCX,
 // updates existing TOCs and caption indexes with Word, repaginates, refreshes page
-// numbers and saves before forwarding bytes. It never creates a missing TOC.
+// numbers and saves before streaming the result in cancellable chunks. It never creates a missing TOC.
 // Word can disconnect while closing its staged document after saving. The
 // wrapper accepts that isolated Close failure only after validating the DOCX.
 // Use publication.Save to preserve the destination when post-processing fails.
@@ -85,9 +86,14 @@ func (s updatedSource) Write(ctx context.Context, w io.Writer) (returnedErr erro
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	data, err := os.ReadFile(f.Name())
+	input, err := os.Open(absolutePath)
 	if err != nil {
 		return err
 	}
-	return publication.FromBytes(data).Write(ctx, w)
+	defer func() { returnedErr = errors.Join(returnedErr, input.Close()) }()
+	// Hide the file's WriterTo method so cancellation is checked between chunks.
+	if _, err := io.Copy(stream.Writer{Ctx: ctx, Destination: w}, struct{ io.Reader }{input}); err != nil {
+		return err
+	}
+	return ctx.Err()
 }

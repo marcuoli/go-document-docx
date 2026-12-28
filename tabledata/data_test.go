@@ -6,6 +6,19 @@ import (
 	"testing"
 )
 
+func TestThousandsGrouping(t *testing.T) {
+	d := Data{Headers: []string{"N"}, Rows: [][]string{{"1,234.5"}, {"-12,000"}, {"999"}}}
+	got, err := d.Sort(SortKey{Kind: Number})
+	if err != nil || got.Rows[0][0] != "-12,000" || got.Rows[2][0] != "1,234.5" {
+		t.Fatal(got, err)
+	}
+	for _, v := range []string{"1,2,3", "1,,000", "2,", "1.2,000", "12,34"} {
+		d.Rows[0][0] = v
+		if _, err := d.Sort(SortKey{Kind: Number}); err == nil {
+			t.Fatal(v)
+		}
+	}
+}
 func TestExactStableSortAndMissing(t *testing.T) {
 	input := Data{Headers: []string{"value", "identity"}, Rows: [][]string{{"9007199254740993", "b"}, {"9007199254740992", "a"}, {"", "unknown"}, {"9007199254740993", "c"}}}
 	got, err := input.Sort(SortKey{Column: 0, Kind: Number, Descending: true})

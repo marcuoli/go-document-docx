@@ -9,6 +9,21 @@ import (
 	"github.com/marcuoli/go-document-docx/internal/opc"
 )
 
+func styleSelection(styleIDs []string) (map[string]bool, error) {
+	selected := make(map[string]bool, len(styleIDs))
+	for _, id := range styleIDs {
+		if len(id) > 1024 {
+			return nil, fmt.Errorf("paragraph style ID exceeds 1024 bytes")
+		}
+		if err := opc.Text(id); err != nil {
+			return nil, err
+		}
+		selected[id] = true
+	}
+
+	return selected, nil
+}
+
 // AlignParagraphs applies direct alignment to paragraphs with selected style IDs
 // in the main document, including matching paragraphs in tables or text boxes.
 // Alignment is left, center, right or justify. At least one exact style ID is
@@ -30,15 +45,9 @@ func AlignParagraphs(ctx context.Context, input []byte, alignment string, styleI
 	if len(styleIDs) == 0 || len(styleIDs) > 256 {
 		return nil, fmt.Errorf("paragraph alignment requires 1-256 style IDs")
 	}
-	selected := make(map[string]bool, len(styleIDs))
-	for _, id := range styleIDs {
-		if len(id) > 1024 {
-			return nil, fmt.Errorf("paragraph style ID exceeds 1024 bytes")
-		}
-		if err := opc.Text(id); err != nil {
-			return nil, err
-		}
-		selected[id] = true
+	selected, err := styleSelection(styleIDs)
+	if err != nil {
+		return nil, err
 	}
 	pkg, err := opc.Read(ctx, input)
 	if err != nil {

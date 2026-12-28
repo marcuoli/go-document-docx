@@ -14,15 +14,85 @@ import (
 	"github.com/mmonterroca/docxgo/v2/domain"
 )
 
+func TestRetainedStyleCannotBeRedefined(t *testing.T) {
+	d, err := editing.New(report.Defaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = d.ParagraphStyle("CustomOnly", "Retained", "Normal", "Arial", 20); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = d.Paragraph("Initial", editing.ParagraphOptions{Style: "CustomOnly"}); err != nil {
+		t.Fatal(err)
+	}
+	var b bytes.Buffer
+	if err = d.Write(t.Context(), &b); err != nil {
+		t.Fatal(err)
+	}
+	next, err := editing.Open(t.Context(), b.Bytes(), report.Defaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = next.ParagraphStyle("CustomOnly", "Replaced", "Normal", "Arial", 18); err == nil {
+		t.Fatal("retained style overwritten")
+	}
+}
+func TestNativeParagraphIndexKeepsInterleavedBookmarks(t *testing.T) {
+	d, err := editing.New(report.Defaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Native().AddParagraph(); err != nil {
+		t.Fatal(err)
+	}
+	p, err := d.Normal("Target")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Bookmark("Target"); err != nil {
+		t.Fatal(err)
+	}
+	var b bytes.Buffer
+	if err := d.Write(t.Context(), &b); err != nil {
+		t.Fatal(err)
+	}
+	pkg, err := opc.Read(t.Context(), b.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := pkg.XML("word/document.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	marks := opc.Elements(doc.Root(), opc.Word, "bookmarkStart")
+	if len(marks) != 1 {
+		t.Fatal(len(marks))
+	}
+	text := opc.Elements(marks[0].Parent(), opc.Word, "t")
+	if len(text) != 1 || text[0].Text() != "Target" {
+		t.Fatal("wrong paragraph")
+	}
+}
 func TestExplicitOverridesGutterAndCellGeometry(t *testing.T) {
-	base, _ := editing.New(report.Defaults())
-	_, _ = base.Paragraph("Existing prose", editing.ParagraphOptions{})
+	base, baseErr := editing.New(report.Defaults())
+	if baseErr != nil {
+		t.Fatal(baseErr)
+	}
+	if _, err := base.Paragraph("Existing prose", editing.ParagraphOptions{}); err != nil {
+		t.Fatal(err)
+	}
 	var b bytes.Buffer
 	if err := base.Write(context.Background(), &b); err != nil {
 		t.Fatal(err)
 	}
-	pkg, _ := opc.Read(context.Background(), b.Bytes())
-	styles, _ := pkg.XML("word/styles.xml")
+	pkg, pkgErr := opc.Read(context.Background(), b.Bytes())
+	if pkgErr != nil {
+		t.Fatal(pkgErr)
+	}
+	styles, stylesErr := pkg.XML("word/styles.xml")
+	if stylesErr != nil {
+		t.Fatal(stylesErr)
+	}
 	for _, style := range opc.Elements(styles.Root(), opc.Word, "style") {
 		if opc.Attr(style, opc.Word, "styleId") == "Normal" {
 			pr := opc.Properties(style, "pPr")
@@ -35,7 +105,10 @@ func TestExplicitOverridesGutterAndCellGeometry(t *testing.T) {
 	if err := pkg.SetXML("word/styles.xml", styles); err != nil {
 		t.Fatal(err)
 	}
-	xml, _ := pkg.XML("word/document.xml")
+	xml, xmlErr := pkg.XML("word/document.xml")
+	if xmlErr != nil {
+		t.Fatal(xmlErr)
+	}
 	for _, m := range opc.Elements(xml.Root(), opc.Word, "pgMar") {
 		m.CreateAttr("w:gutter", "900")
 	}
@@ -64,7 +137,10 @@ func TestExplicitOverridesGutterAndCellGeometry(t *testing.T) {
 	if err := editor.Write(context.Background(), &b); err != nil {
 		t.Fatal(err)
 	}
-	output, _ := opc.Read(context.Background(), b.Bytes())
+	output, outputErr := opc.Read(context.Background(), b.Bytes())
+	if outputErr != nil {
+		t.Fatal(outputErr)
+	}
 	document, err := output.XML("word/document.xml")
 	if err != nil {
 		t.Fatal(err)
@@ -120,14 +196,20 @@ func TestExplicitOverridesGutterAndCellGeometry(t *testing.T) {
 }
 func TestHiddenInvalidFullCellTextRejected(t *testing.T) {
 	for _, value := range []string{"AAAAA\x01BBBBB", string([]byte{'A', 'A', 0xff, 'B', 'B'})} {
-		d, _ := editing.New(report.Defaults())
+		d, dErr := editing.New(report.Defaults())
+		if dErr != nil {
+			t.Fatal(dErr)
+		}
 		if _, err := d.Table(tabledata.Data{Headers: []string{"Value"}, Rows: [][]string{{value}}}, editing.TableOptions{Columns: []editing.Column{{Ellipsis: 4}}}); err == nil {
 			t.Fatal("invalid full tooltip accepted")
 		}
 	}
 }
 func TestNewStyleAndCRLFBreaks(t *testing.T) {
-	d, _ := editing.New(report.Defaults())
+	d, dErr := editing.New(report.Defaults())
+	if dErr != nil {
+		t.Fatal(dErr)
+	}
 	if _, err := d.ParagraphStyle("Small", "Small body", "Normal", "Arial", 16); err != nil {
 		t.Fatal(err)
 	}
@@ -139,8 +221,14 @@ func TestNewStyleAndCRLFBreaks(t *testing.T) {
 	if err := d.Write(context.Background(), &b); err != nil {
 		t.Fatal(err)
 	}
-	p, _ := opc.Read(context.Background(), b.Bytes())
-	xml, _ := p.XML("word/document.xml")
+	p, pErr := opc.Read(context.Background(), b.Bytes())
+	if pErr != nil {
+		t.Fatal(pErr)
+	}
+	xml, xmlErr := p.XML("word/document.xml")
+	if xmlErr != nil {
+		t.Fatal(xmlErr)
+	}
 	if len(opc.Elements(xml.Root(), opc.Word, "br")) != 1 {
 		t.Fatal("CRLF expanded twice")
 	}
@@ -150,16 +238,24 @@ func TestNewStyleAndCRLFBreaks(t *testing.T) {
 }
 
 func TestDerivedStylePreservesExplicitBackendDefaults(t *testing.T) {
-	d, _ := editing.New(report.Defaults())
+	d, dErr := editing.New(report.Defaults())
+	if dErr != nil {
+		t.Fatal(dErr)
+	}
 	if _, err := d.ParagraphStyle("StandardSize", "Standard size", "Normal", "Calibri", 24); err != nil {
 		t.Fatal(err)
 	}
-	_, _ = d.Paragraph("Styled text", editing.ParagraphOptions{Style: "StandardSize"})
+	if _, err := d.Paragraph("Styled text", editing.ParagraphOptions{Style: "StandardSize"}); err != nil {
+		t.Fatal(err)
+	}
 	var b bytes.Buffer
 	if err := d.Write(context.Background(), &b); err != nil {
 		t.Fatal(err)
 	}
-	p, _ := opc.Read(context.Background(), b.Bytes())
+	p, pErr := opc.Read(context.Background(), b.Bytes())
+	if pErr != nil {
+		t.Fatal(pErr)
+	}
 	styles, err := p.XML("word/styles.xml")
 	if err != nil {
 		t.Fatal(err)
@@ -177,7 +273,10 @@ func TestDerivedStylePreservesExplicitBackendDefaults(t *testing.T) {
 }
 
 func TestExplicitCellAlignmentAppliesToEveryParagraph(t *testing.T) {
-	d, _ := editing.New(report.Defaults())
+	d, dErr := editing.New(report.Defaults())
+	if dErr != nil {
+		t.Fatal(dErr)
+	}
 	table, err := d.Table(tabledata.Data{Headers: []string{"Value"}, Rows: [][]string{{"First"}}}, editing.TableOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -208,8 +307,14 @@ func TestExplicitCellAlignmentAppliesToEveryParagraph(t *testing.T) {
 	if err := d.Write(context.Background(), &b); err != nil {
 		t.Fatal(err)
 	}
-	output, _ := opc.Read(context.Background(), b.Bytes())
-	xml, _ := output.XML("word/document.xml")
+	output, outputErr := opc.Read(context.Background(), b.Bytes())
+	if outputErr != nil {
+		t.Fatal(outputErr)
+	}
+	xml, xmlErr := output.XML("word/document.xml")
+	if xmlErr != nil {
+		t.Fatal(xmlErr)
+	}
 	cells := opc.Elements(xml.Root(), opc.Word, "tc")
 	paragraphs := opc.Elements(cells[1], opc.Word, "p")
 	if len(paragraphs) != 2 {

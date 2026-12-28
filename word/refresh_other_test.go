@@ -6,9 +6,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"github.com/marcuoli/go-document-docx/publication"
 	"os"
 	"testing"
+
+	"github.com/marcuoli/go-document-docx/publication"
 )
 
 func TestUnsupportedHostDoesNotWrite(t *testing.T) {

@@ -8,6 +8,22 @@ Start exported-symbol comments with the symbol name. Explain the observable cont
 
 Place comments beside non-obvious decisions and explain the concrete problem and chosen behavior. Keep comments current. Avoid obvious restatements, private paths, customer values, secrets, transient investigation notes and originating or consuming application names. Examples use synthetic inputs.
 
+## Maintainer architecture validation
+
+Run the standards check before integration. Set GO_STANDARDS_CLI to the
+absolute path of the private go-standards v0.1.0 executable for your host.
+Run scripts/validate.ps1 -Standards on Windows amd64 or
+bash scripts/validate.sh --standards on Linux amd64. Both verify the pinned
+binary digest before scanning .go-standards.json. An absent required tool,
+wrong binary or scanner failure stops validation. Setting the path also
+enables the check without the flag. Public builds remain independent of
+the private executable.
+
+Production rules cover comments, dot imports, successful explicit exits,
+module replacements, offline operation, consumer imports, desktop automation
+and the literal report dependency boundary. Test imports are deliberately
+separate because composition tests exercise the extended engine.
+
 ## Validation and delivery
 
 Run scripts/validate.ps1 or scripts/validate.sh with project-first external storage. Check formatting, tests, vet, module verification, target builds and applicable advisories. A new layout needs a rendered synthetic example and visual inspection. ZIP/XML tests establish structure and content, not visual rendering in every Word version.

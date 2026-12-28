@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/beevik/etree"
+	"github.com/marcuoli/go-document-docx/internal/stream"
 )
 
 // Word, Relations, Office and Types are the namespaces used by admitted DOCX parts.
@@ -49,6 +50,7 @@ func Read(ctx context.Context, data []byte) (*Package, error) {
 		return nil, fmt.Errorf("too many package parts")
 	}
 	p := &Package{Parts: map[string][]byte{}}
+	seen := make(map[string]bool, len(z.File))
 	total := 0
 	for _, f := range z.File {
 		if err := ctx.Err(); err != nil {
@@ -57,12 +59,14 @@ func Read(ctx context.Context, data []byte) (*Package, error) {
 		if f.FileInfo().IsDir() {
 			continue
 		}
-		if f.Name == "" || path.Clean(f.Name) != f.Name || strings.ContainsAny(f.Name, "\\:") || strings.HasPrefix(f.Name, "/") || strings.HasPrefix(f.Name, "../") {
+		if f.Name == "." || f.Name == ".." || f.Name == "" || path.Clean(f.Name) != f.Name || strings.ContainsAny(f.Name, "\\:") || strings.HasPrefix(f.Name, "/") || strings.HasPrefix(f.Name, "../") {
 			return nil, fmt.Errorf("invalid package part name")
 		}
-		if _, ok := p.Parts[f.Name]; ok {
+		key := strings.ToLower(f.Name)
+		if seen[key] {
 			return nil, fmt.Errorf("duplicate package part")
 		}
+		seen[key] = true
 		if f.UncompressedSize64 > MaxPart || f.UncompressedSize64 > uint64(MaxPackage-total) {
 			return nil, fmt.Errorf("document size limit exceeded")
 		}
@@ -87,6 +91,16 @@ func Read(ctx context.Context, data []byte) (*Package, error) {
 		}
 	}
 	return p, nil
+}
+
+// HasPart checks for an equivalent part before allocating a generated name.
+func (p *Package) HasPart(name string) bool {
+	for candidate := range p.Parts {
+		if strings.EqualFold(candidate, name) {
+			return true
+		}
+	}
+	return false
 }
 
 // XML parses an existing part with namespace, depth, size and character checks.
@@ -165,8 +179,14 @@ func (p *Package) Write(ctx context.Context, w io.Writer) error {
 	if len(p.Parts) > 4096 {
 		return fmt.Errorf("too many package parts")
 	}
+	seen := make(map[string]bool, len(p.Parts))
 	names := make([]string, 0, len(p.Parts))
 	for name, b := range p.Parts {
+		key := strings.ToLower(name)
+		if seen[key] {
+			return fmt.Errorf("duplicate package part")
+		}
+		seen[key] = true
 		if len(b) > MaxPart || len(b) > MaxPackage-total {
 			return fmt.Errorf("document size limit exceeded")
 		}
@@ -190,23 +210,8 @@ func (p *Package) Write(ctx context.Context, w io.Writer) error {
 	return errors.Join(z.Close(), ctx.Err())
 }
 
-// Writer checks cancellation and io.Writer's short-write contract.
-type Writer struct {
-	Ctx         context.Context
-	Destination io.Writer
-}
-
-// Write serializes owned parts with bounded output and cancellation; errors can leave partial output.
-func (w Writer) Write(p []byte) (int, error) {
-	if err := w.Ctx.Err(); err != nil {
-		return 0, err
-	}
-	n, err := w.Destination.Write(p)
-	if err == nil && n != len(p) {
-		err = io.ErrShortWrite
-	}
-	return n, err
-}
+// Writer checks cancellation and short writes for package transforms.
+type Writer = stream.Writer
 
 type contextReader struct {
 	ctx context.Context
@@ -335,10 +340,40 @@ func Resolve(part, target string) (string, error) {
 	if strings.HasPrefix(target, "/") {
 		n = path.Clean(strings.TrimPrefix(target, "/"))
 	}
-	if n == "." || strings.HasPrefix(n, "../") || strings.Contains(n, ":") {
+	if n == ".." || strings.HasPrefix(n, "/") || n == "." || strings.HasPrefix(n, "../") || strings.Contains(n, ":") {
 		return "", fmt.Errorf("relationship escapes package")
 	}
 	return n, nil
+}
+
+// DocumentPart resolves an internal document relationship or its conventional fallback.
+func (p *Package) DocumentPart(kind, fallback string) (string, error) {
+	rel, err := p.Relationships("word/document.xml")
+	if err != nil {
+		return "", err
+	}
+	found := ""
+	for _, e := range rel.Root().ChildElements() {
+		if e.NamespaceURI() != Relations || e.Tag != "Relationship" || !strings.HasSuffix(e.SelectAttrValue("Type", ""), "/"+kind) {
+			continue
+		}
+		if found != "" || e.SelectAttrValue("TargetMode", "Internal") != "Internal" {
+			return "", fmt.Errorf("expected one internal %s relationship", kind)
+		}
+		found, err = Resolve("word/document.xml", e.SelectAttrValue("Target", ""))
+		if err != nil {
+			return "", err
+		}
+	}
+	if found == "" {
+		return fallback, nil
+	}
+	for name := range p.Parts {
+		if strings.EqualFold(found, name) {
+			return name, nil
+		}
+	}
+	return found, nil
 }
 
 // RelationshipDocument creates an empty package relationship document.

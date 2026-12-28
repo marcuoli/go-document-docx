@@ -4,10 +4,14 @@ import (
 	"cmp"
 	"fmt"
 	"math/big"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
 )
+
+// Commas are thousands separators only in decimal integer groups.
+var groupedDecimal = regexp.MustCompile("^[+-]?[0-9]{1,3}(,[0-9]{3})+([.][0-9]*)?([eE][+-]?[0-9]+)?$")
 
 // Kind identifies an explicit interpretation; values are never inferred from names.
 type Kind string
@@ -20,6 +24,7 @@ const (
 )
 
 // SortKey selects a column, direction and interpretation. Date requires a Go layout.
+// Number accepts optional decimal thousands separators in groups of three.
 // Blank values sort last in either direction. Invalid nonblank values are errors.
 type SortKey struct {
 	Column     int
@@ -60,7 +65,13 @@ func (d Data) Sort(keys ...SortKey) (Data, error) {
 			if !v.blank {
 				switch key.Kind {
 				case Number:
-					v.number, err = number(strings.ReplaceAll(text, ",", ""))
+					if strings.Contains(text, ",") {
+						if len(text) > 4096 || !groupedDecimal.MatchString(text) {
+							return Data{}, fmt.Errorf("row %d has invalid numeric grouping", r)
+						}
+						text = strings.ReplaceAll(text, ",", "")
+					}
+					v.number, err = number(text)
 					if err != nil {
 						return Data{}, fmt.Errorf("row %d is not a number", r)
 					}

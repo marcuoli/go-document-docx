@@ -1,5 +1,14 @@
 # Released dependency assessment
 
+## Minimal package recheck on 2026-12-28
+
+An isolated trial of official docxgo v2.20.0 still omitted the four specific
+declarations described below for New, Open and Render. The SDK remains on
+v2.18.0. A consumer can select v2.20.0 through its module graph. When that
+writer emits a newly used style, keep its definition and reject collisions
+against the input template at style creation. This compatibility behavior
+does not repair missing package declarations. See #40.
+
 ## Current build selection
 
 Refreshed on 2026-12-15 against the official Go feed, release history and stable
@@ -18,7 +27,7 @@ can reject existing documents that exceed the upstream limits.
 
 The selected graph also uses x/crypto v0.62.0, x/mod v0.44.0, x/sync v0.25.0,
 x/sys v0.51.0, x/term v0.49.0, x/text v0.45.0, x/tools v0.54.0,
-go-cmp v0.7.0, and Goldmark v1.8.7. x/tools still selects the Goldmark v1
+go-cmp v0.7.0, and Goldmark v1.8.8. x/tools still selects the Goldmark v1
 module path. Goldmark v2.2.0 uses a separate module path and requires the
 upstream import to change. Telemetry
 and the typesetting test utilities have no stable tags and follow the
