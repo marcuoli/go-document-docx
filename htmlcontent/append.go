@@ -177,9 +177,11 @@ func inlineRange(ctx context.Context, p *editing.Paragraph, start, stop *html.No
 		if c.Type != html.ElementNode {
 			continue
 		}
+		// Direct sublists are handled by block. Lists wrapped in inline
+		// elements have no separate numbering here, but keep their text.
 		next := style
 		switch c.Data {
-		case "script", "style", "ul", "ol":
+		case "script", "style":
 			continue
 		case "strong", "b":
 			next.Bold = new(true)

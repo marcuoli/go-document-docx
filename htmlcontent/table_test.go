@@ -185,3 +185,26 @@ func TestLinkedImageRequiresResolver(t *testing.T) {
 		}
 	}
 }
+
+func TestListWrappedInInlineLinkPreservesDetail(t *testing.T) {
+	d, err := editing.New(report.Defaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const markup = `<ul><li><a href="https://example.org">Label<ul><li>Detail</li></ul></a>Tail</li></ul>`
+	if err := Append(t.Context(), d, strings.NewReader(markup), Options{}); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := d.Write(t.Context(), &out); err != nil {
+		t.Fatal(err)
+	}
+	p, err := opc.Read(t.Context(), out.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(p.Parts["word/document.xml"])
+	if i, j, k := strings.Index(body, "Label"), strings.Index(body, "Detail"), strings.Index(body, "Tail"); i < 0 || i >= j || j >= k || strings.Count(body, "Detail") != 1 {
+		t.Fatalf("wrapped list content lost, reordered or repeated: %s", body)
+	}
+}
