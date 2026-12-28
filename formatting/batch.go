@@ -137,10 +137,14 @@ func FormatParagraphs(ctx context.Context, input []byte, styles map[string]Parag
 		opc.SetAttr(spacing, opc.Word, "beforeAutospacing", "0")
 		changed = true
 	}
+	// An empty body can finish traversal without a per-paragraph check.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if !changed {
 		return bytes.Clone(input), nil
 	}
-	if err := pkg.SetXML("word/document.xml", doc); err != nil {
+	if err := pkg.SetXMLContext(ctx, "word/document.xml", doc); err != nil {
 		return nil, err
 	}
 	var out bytes.Buffer
