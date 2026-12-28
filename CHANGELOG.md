@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Verify the v0.3.0 scanner and package ownership registry in the offline maintainer gate (#94).
+
 - Bound document processing, validate package identities and enforce maintainer architecture checks (#92).
 
 - Support caller-selected neutral shading for table body rows (#89).
