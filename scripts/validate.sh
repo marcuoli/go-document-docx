@@ -12,6 +12,7 @@ test "$(go env GOVERSION)" = go1.27.5
 test -z "$(gofmt -l .)"
 if [[ -n "${GO_STANDARDS_CLI:-}" || " $* " == *" --standards "* ]]; then
     : "${GO_STANDARDS_CLI:?Set GO_STANDARDS_CLI to the v0.1.0 Linux amd64 executable}"
+    [[ "$GO_STANDARDS_CLI" == /* ]] || { echo "Absolute standards path required" >&2; exit 1; }
     [[ "$(sha256sum -- "$GO_STANDARDS_CLI" | cut -d' ' -f1)" == 24cbc868652513844642a7bb74653043c00950e9162b74e5b05a2eec2cac8d37 ]] || { echo 'Standards checksum mismatch' >&2; exit 1; }
     "$GO_STANDARDS_CLI" -root . -policy .go-standards.json
 fi

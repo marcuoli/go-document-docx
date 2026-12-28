@@ -3,6 +3,7 @@ package htmlcontent
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -156,6 +157,31 @@ func TestIndependentHTMLListsRestartAndResumeOuterSequence(t *testing.T) {
 		}
 		if !found {
 			t.Fatal("independent list lacks explicit restart", text)
+		}
+	}
+}
+
+func TestLinkedImageRequiresResolver(t *testing.T) {
+	for _, markup := range []string{
+		`<a href="https://example.org"><span><img src="logo"></span>Label</a>`,
+		`<p><a href="https://example.org"><img src="logo">Label</a></p>`,
+	} {
+		for _, resolve := range []bool{false, true} {
+			d, err := editing.New(report.Defaults())
+			if err != nil {
+				t.Fatal(err)
+			}
+			opts := Options{}
+			want := "HTML image requires a caller resolver"
+			if resolve {
+				want = "resolver saw logo"
+				opts.Image = func(_ context.Context, src string) ([]byte, error) {
+					return nil, fmt.Errorf("resolver saw %s", src)
+				}
+			}
+			if err := Append(t.Context(), d, strings.NewReader(markup), opts); err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("%s: got %v, want %s", markup, err, want)
+			}
 		}
 	}
 }

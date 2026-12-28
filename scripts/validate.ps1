@@ -23,7 +23,7 @@ try {
     if ((& $GoExecutable env GOVERSION) -ne 'go1.27.5') { throw 'Go 1.27.5 is required' }
     if ($Standards -or $env:GO_STANDARDS_CLI) {
         $cli = $env:GO_STANDARDS_CLI
-        if (!$cli -or (Get-FileHash -LiteralPath $cli -Algorithm SHA256).Hash -ne '15B1B941D6CB05A5C62E6F616B63A46DEA4E15DEA29DDEDF9928D78C3784AA6B') {
+        if (!$cli -or ![IO.Path]::IsPathFullyQualified($cli) -or (Get-FileHash -LiteralPath $cli -Algorithm SHA256).Hash -ne '15B1B941D6CB05A5C62E6F616B63A46DEA4E15DEA29DDEDF9928D78C3784AA6B') {
             throw 'Set GO_STANDARDS_CLI to the verified v0.1.0 Windows amd64 executable'
         }
         & $cli -root . -policy .go-standards.json
