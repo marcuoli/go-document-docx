@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Apply per-style spacing and alignment together with formatting.FormatParagraphs (#91).
+
 - Share numbering ID discovery and ordered XML insertion across editing and template composition (#94).
 - Verify the v0.3.0 scanner and package ownership registry in the offline maintainer gate (#94).
 

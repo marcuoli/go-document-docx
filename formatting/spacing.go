@@ -1,12 +1,8 @@
 package formatting
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-	"strconv"
-
-	"github.com/marcuoli/go-document-docx/internal/opc"
 )
 
 // SetParagraphSpaceBefore sets direct space before selected main-document
@@ -34,94 +30,9 @@ func SetParagraphSpaceBefore(ctx context.Context, input []byte, twips int, style
 	if len(styleIDs) == 0 || len(styleIDs) > 256 {
 		return nil, fmt.Errorf("paragraph spacing requires 1-256 style IDs")
 	}
-	selected, err := styleSelection(styleIDs)
-	if err != nil {
-		return nil, err
+	styles := make(map[string]ParagraphFormat, len(styleIDs))
+	for _, id := range styleIDs {
+		styles[id] = ParagraphFormat{SpaceBefore: &twips}
 	}
-	pkg, err := opc.Read(ctx, input)
-	if err != nil {
-		return nil, err
-	}
-	doc, err := pkg.XML("word/document.xml")
-	if err != nil {
-		return nil, err
-	}
-	opc.WordPrefix(doc.Root())
-	body := opc.Child(doc.Root(), opc.Word, "body")
-	if body == nil {
-		return nil, fmt.Errorf("document body is required")
-	}
-	changed, checkedDefinitions := false, false
-	value := strconv.Itoa(twips)
-	for _, paragraph := range opc.Elements(body, opc.Word, "p") {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		id := ""
-		pr := opc.Child(paragraph, opc.Word, "pPr")
-		if pr != nil {
-			if style := opc.Child(pr, opc.Word, "pStyle"); style != nil {
-				id = opc.Attr(style, opc.Word, "val")
-			}
-		}
-		if !selected[id] {
-			continue
-		}
-		if !checkedDefinitions {
-			// A direct twip value must not silently lose to inherited line units.
-			// Reject these definitions rather than alter shared styles/numbering.
-			for _, kind := range []string{"styles", "numbering"} {
-				part, err := pkg.DocumentPart(kind, "word/"+kind+".xml")
-				if err != nil {
-					return nil, err
-				}
-				if _, ok := pkg.Parts[part]; !ok {
-					continue
-				}
-				definitions, err := pkg.XML(part)
-				if err != nil {
-					return nil, err
-				}
-				for _, spacing := range opc.Elements(definitions.Root(), opc.Word, "spacing") {
-					if err := ctx.Err(); err != nil {
-						return nil, err
-					}
-					for _, attr := range spacing.Attr {
-						if attr.NamespaceURI() == opc.Word && attr.Key == "beforeLines" {
-							return nil, fmt.Errorf("line-based before spacing in %s is unsupported", part)
-						}
-					}
-				}
-			}
-			checkedDefinitions = true
-		}
-		pr = opc.Properties(paragraph, "pPr")
-		current := opc.Child(pr, opc.Word, "spacing")
-		if current != nil {
-			for _, attr := range current.Attr {
-				if attr.NamespaceURI() == opc.Word && attr.Key == "beforeLines" {
-					return nil, fmt.Errorf("line-based before spacing on selected paragraph is unsupported")
-				}
-			}
-			auto := opc.Attr(current, opc.Word, "beforeAutospacing")
-			if opc.Attr(current, opc.Word, "before") == value && (auto == "0" || auto == "false" || auto == "off") {
-				continue
-			}
-		}
-		spacing := opc.Ordered(pr, "spacing", opc.ParagraphOrder)
-		opc.SetAttr(spacing, opc.Word, "before", value)
-		opc.SetAttr(spacing, opc.Word, "beforeAutospacing", "0")
-		changed = true
-	}
-	if !changed {
-		return bytes.Clone(input), nil
-	}
-	if err := pkg.SetXML("word/document.xml", doc); err != nil {
-		return nil, err
-	}
-	var out bytes.Buffer
-	if err := pkg.Write(ctx, &out); err != nil {
-		return nil, err
-	}
-	return out.Bytes(), nil
+	return FormatParagraphs(ctx, input, styles)
 }
