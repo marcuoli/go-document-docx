@@ -39,6 +39,7 @@ type Options struct {
 // whitespace around keys. Values stay literal and are substituted once. Dotted
 // keys address literal map keys, not object properties. Unsupported Jinja controls,
 // field-adjacent/unrepresented text locations and missing keys fail before output.
+// Repeated images share a 256 MiB aggregate input budget with existing parts.
 // Repeated values count toward the 64 MiB text budget before replacement begins.
 func Render(ctx context.Context, input []byte, values map[string]string, options Options) ([]byte, error) {
 	editor, err := editing.Open(ctx, input, options.Document)
@@ -130,6 +131,10 @@ func Render(ctx context.Context, input []byte, values map[string]string, options
 	}); err != nil {
 		return nil, err
 	}
+	remaining := opc.MaxPackage
+	for _, part := range pkg.Parts {
+		remaining -= len(part)
+	}
 	for key := range options.Images {
 		if !keyPattern.MatchString(key) {
 			return nil, fmt.Errorf("invalid image template key")
@@ -140,6 +145,11 @@ func Render(ctx context.Context, input []byte, values map[string]string, options
 		if len(imageParagraphs[key]) == 0 {
 			return nil, fmt.Errorf("image placeholder %q not found", key)
 		}
+		size, count := len(options.Images[key].Data), len(imageParagraphs[key])
+		if size > remaining/count {
+			return nil, fmt.Errorf("template images exceed package budget")
+		}
+		remaining -= size * count
 		data[key] = ""
 	}
 	originals := make([]string, 0, len(syntax))
@@ -200,6 +210,9 @@ func Render(ctx context.Context, input []byte, values map[string]string, options
 	for key, list := range imageParagraphs {
 		image := options.Images[key]
 		for _, p := range list {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			if err := editing.AddImage(p, image.Data, image.Width, image.Height); err != nil {
 				return nil, err
 			}

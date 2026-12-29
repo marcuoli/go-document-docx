@@ -4,6 +4,11 @@
 
 - Apply per-style spacing and alignment together with formatting.FormatParagraphs (#91).
 
+- Share numbering ID discovery and ordered XML insertion across editing and template composition (#94).
+- Verify the v0.3.0 scanner and package ownership registry in the offline maintainer gate (#94).
+
+- Bound document processing, validate package identities and enforce maintainer architecture checks (#92).
+
 - Support caller-selected neutral shading for table body rows (#89).
 - Refresh Goldmark to v1.8.8.
 - Add per-paragraph spacing, indentation and keep-with-next for colored body runs (#87).

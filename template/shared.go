@@ -10,11 +10,11 @@ import (
 )
 
 func (c *composer) shared() error {
-	sourceName, err := relatedPart(c.source, "styles", "word/styles.xml")
+	sourceName, err := c.source.DocumentPart("styles", "word/styles.xml")
 	if err != nil {
 		return err
 	}
-	destName, err := relatedPart(c.dest, "styles", "word/styles.xml")
+	destName, err := c.dest.DocumentPart("styles", "word/styles.xml")
 	if err != nil {
 		return err
 	}
@@ -148,20 +148,8 @@ func mergeDefaultAttributes(current, defaults *etree.Element) {
 		}
 	}
 }
-func relatedPart(p *opc.Package, kind, fallback string) (string, error) {
-	rel, err := p.Relationships("word/document.xml")
-	if err != nil {
-		return "", err
-	}
-	for _, e := range rel.Root().ChildElements() {
-		if strings.HasSuffix(e.SelectAttrValue("Type", ""), "/"+kind) {
-			return opc.Resolve("word/document.xml", e.SelectAttrValue("Target", ""))
-		}
-	}
-	return fallback, nil
-}
 func (c *composer) numbering() error {
-	sourceName, err := relatedPart(c.source, "numbering", "word/numbering.xml")
+	sourceName, err := c.source.DocumentPart("numbering", "word/numbering.xml")
 	if err != nil {
 		return err
 	}
@@ -172,7 +160,7 @@ func (c *composer) numbering() error {
 	if err != nil {
 		return err
 	}
-	destName, err := relatedPart(c.dest, "numbering", "word/numbering.xml")
+	destName, err := c.dest.DocumentPart("numbering", "word/numbering.xml")
 	if err != nil {
 		return err
 	}
@@ -188,20 +176,9 @@ func (c *composer) numbering() error {
 	if len(opc.Elements(source.Root(), opc.Word, "numPicBullet")) > 0 || len(opc.Elements(source.Root(), opc.Word, "lvlPicBulletId")) > 0 {
 		return fmt.Errorf("closing-page picture bullets are unsupported")
 	}
-	maxAbstract, maxNum := -1, 0
-	for _, e := range opc.Elements(dest.Root(), opc.Word, "abstractNum") {
-		n, err := strconv.Atoi(opc.Attr(e, opc.Word, "abstractNumId"))
-		if err != nil {
-			return err
-		}
-		maxAbstract = max(maxAbstract, n)
-	}
-	for _, e := range opc.Elements(dest.Root(), opc.Word, "num") {
-		n, err := strconv.Atoi(opc.Attr(e, opc.Word, "numId"))
-		if err != nil {
-			return err
-		}
-		maxNum = max(maxNum, n)
+	maxAbstract, maxNum, err := opc.NumberingMaxima(dest.Root())
+	if err != nil {
+		return err
 	}
 	for _, e := range source.Root().ChildElements() {
 		switch e.Tag {
@@ -210,14 +187,18 @@ func (c *composer) numbering() error {
 			if old == "" || c.abstractIDs[old] != "" {
 				return fmt.Errorf("invalid abstract numbering identity")
 			}
-			maxAbstract++
+			if err := opc.NextID(&maxAbstract); err != nil {
+				return err
+			}
 			c.abstractIDs[old] = strconv.Itoa(maxAbstract)
 		case "num":
 			old := opc.Attr(e, opc.Word, "numId")
 			if old == "" || old == "0" || c.numIDs[old] != "" {
 				return fmt.Errorf("invalid numbering identity")
 			}
-			maxNum++
+			if err := opc.NextID(&maxNum); err != nil {
+				return err
+			}
 			c.numIDs[old] = strconv.Itoa(maxNum)
 		}
 	}
@@ -229,26 +210,10 @@ func (c *composer) numbering() error {
 		c.rewrite(cloned)
 		if e.Tag == "abstractNum" {
 			setAttr(cloned, opc.Word, "abstractNumId", c.abstractIDs[opc.Attr(e, opc.Word, "abstractNumId")])
-			inserted := false
-			for _, child := range dest.Root().ChildElements() {
-				if child.NamespaceURI() == opc.Word && (child.Tag == "num" || child.Tag == "numIdMacAtCleanup") {
-					dest.Root().InsertChildAt(child.Index(), cloned)
-					inserted = true
-					break
-				}
-			}
-			if !inserted {
-				dest.Root().AddChild(cloned)
-			}
 		} else {
 			setAttr(cloned, opc.Word, "numId", c.numIDs[opc.Attr(e, opc.Word, "numId")])
-			// The cleanup identifier is terminal in CT_Numbering.
-			if tail := opc.Child(dest.Root(), opc.Word, "numIdMacAtCleanup"); tail != nil {
-				dest.Root().InsertChildAt(tail.Index(), cloned)
-			} else {
-				dest.Root().AddChild(cloned)
-			}
 		}
+		opc.InsertNumbering(dest.Root(), cloned)
 	}
 	if err := c.dest.SetXML(destName, dest); err != nil {
 		return err
@@ -272,7 +237,7 @@ func (c *composer) numbering() error {
 	return c.dest.SetXML(opc.RelName("word/document.xml"), rel)
 }
 func (c *composer) fonts() error {
-	sourceName, err := relatedPart(c.source, "fontTable", "word/fontTable.xml")
+	sourceName, err := c.source.DocumentPart("fontTable", "word/fontTable.xml")
 	if err != nil {
 		return err
 	}
@@ -283,7 +248,7 @@ func (c *composer) fonts() error {
 	if err != nil {
 		return err
 	}
-	destName, err := relatedPart(c.dest, "fontTable", "word/fontTable.xml")
+	destName, err := c.dest.DocumentPart("fontTable", "word/fontTable.xml")
 	if err != nil {
 		return err
 	}

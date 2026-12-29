@@ -23,6 +23,7 @@ import (
 // changes through Native share ownership. New/Open copy all caller-provided bytes.
 type Document struct {
 	native          domain.Document
+	retainedStyles  map[string]bool
 	options         document.Options
 	paragraphs      []*Paragraph
 	tables          []*Table
@@ -58,10 +59,17 @@ func Open(ctx context.Context, data []byte, options document.Options) (*Document
 	if err != nil {
 		return nil, err
 	}
+	retainedStyles := map[string]bool{}
 	for name := range p.Parts {
 		if strings.HasSuffix(name, ".xml") || strings.HasSuffix(name, ".rels") {
-			if _, err := p.XML(name); err != nil {
+			part, err := p.XML(name)
+			if err != nil {
 				return nil, err
+			}
+			if name == "word/styles.xml" {
+				for _, style := range opc.Elements(part.Root(), opc.Word, "style") {
+					retainedStyles[opc.Attr(style, opc.Word, "styleId")] = true
+				}
 			}
 		}
 	}
@@ -89,7 +97,7 @@ func Open(ctx context.Context, data []byte, options document.Options) (*Document
 		}
 		gutters = append(gutters, gutter)
 	}
-	return &Document{native: model, options: options, captionCounters: map[string]int{}, gutters: gutters}, nil
+	return &Document{native: model, retainedStyles: retainedStyles, options: options, captionCounters: map[string]int{}, gutters: gutters}, nil
 }
 
 // Native returns the owned upstream interface. It is not a copy or concurrency

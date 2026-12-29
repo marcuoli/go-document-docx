@@ -8,10 +8,12 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"github.com/marcuoli/go-document-docx/internal/navigation"
 	"io"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/marcuoli/go-document-docx/internal/navigation"
+	"github.com/marcuoli/go-document-docx/internal/stream"
 )
 
 const wordNS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -50,7 +52,7 @@ func (d *Document) Write(ctx context.Context, writer io.Writer) error {
 		{"word/footer1.xml", d.footer()},
 		{"word/_rels/document.xml.rels", documentRelationships},
 	}
-	z := zip.NewWriter(contextWriter{ctx: ctx, writer: writer})
+	z := zip.NewWriter(stream.Writer{Ctx: ctx, Destination: writer})
 	for _, part := range parts {
 		if err := ctx.Err(); err != nil {
 			return errors.Join(err, z.Close())
@@ -64,22 +66,6 @@ func (d *Document) Write(ctx context.Context, writer io.Writer) error {
 		}
 	}
 	return errors.Join(z.Close(), ctx.Err())
-}
-
-type contextWriter struct {
-	ctx    context.Context
-	writer io.Writer
-}
-
-func (w contextWriter) Write(p []byte) (int, error) {
-	if err := w.ctx.Err(); err != nil {
-		return 0, err
-	}
-	n, err := w.writer.Write(p)
-	if err == nil && n != len(p) {
-		err = io.ErrShortWrite
-	}
-	return n, err
 }
 
 func (d *Document) validate(ctx context.Context) error {

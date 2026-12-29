@@ -2,13 +2,13 @@ package editing
 
 import (
 	"fmt"
-	"github.com/mmonterroca/docxgo/v2/domain"
 	"strconv"
 	"strings"
 
 	"github.com/beevik/etree"
 	"github.com/marcuoli/go-document-docx/internal/navigation"
 	"github.com/marcuoli/go-document-docx/internal/opc"
+	"github.com/mmonterroca/docxgo/v2/domain"
 )
 
 func (t *Table) amend(node *etree.Element, id *int, names map[string]string, relations *etree.Document) error {
@@ -146,8 +146,10 @@ func (t *Table) amend(node *etree.Element, id *int, names map[string]string, rel
 					}
 					name := ""
 					for {
-						name = fmt.Sprintf("cell_value_%d", *id+1)
-						*id += 1
+						if err := opc.NextID(id); err != nil {
+							return err
+						}
+						name = fmt.Sprintf("cell_value_%d", *id)
 						if names[navigation.BookmarkKey(name)] == "" {
 							break
 						}

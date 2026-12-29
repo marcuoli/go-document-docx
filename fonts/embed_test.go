@@ -23,8 +23,42 @@ func fixtureFont(flags uint16) []byte {
 	binary.BigEndian.PutUint16(b[40:42], flags)
 	return b
 }
+func TestFontNameReservesMixedCasePart(t *testing.T) {
+	d, err := document.New(report.Defaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if err = d.Write(t.Context(), &buf); err != nil {
+		t.Fatal(err)
+	}
+	p, err := opc.Read(t.Context(), buf.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const reserved = "word/Fonts/FONT1.odttf"
+	p.Parts[reserved] = []byte("original")
+	buf.Reset()
+	if err = p.Write(t.Context(), &buf); err != nil {
+		t.Fatal(err)
+	}
+	result, err := Embed(t.Context(), buf.Bytes(), []Face{{Name: "Example", Data: fixtureFont(0)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err = opc.Read(t.Context(), result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(p.Parts[reserved]) != "original" || len(p.Parts["word/fonts/font2.odttf"]) == 0 {
+		t.Fatal("font name collision")
+	}
+}
 func TestFontEmbeddingPackageAndReversibleKey(t *testing.T) {
-	d, _ := document.New(report.Defaults())
+	d, dErr := document.New(report.Defaults())
+	if dErr != nil {
+		t.Fatal(dErr)
+	}
 	d.Paragraph("Font embedding package check")
 	var input bytes.Buffer
 	if err := d.Write(context.Background(), &input); err != nil {
@@ -43,7 +77,10 @@ func TestFontEmbeddingPackageAndReversibleKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	table, _ := p.XML("word/fontTable.xml")
+	table, tableErr := p.XML("word/fontTable.xml")
+	if tableErr != nil {
+		t.Fatal(tableErr)
+	}
 	embedded := opc.Elements(table.Root(), opc.Word, "embedRegular")
 	if len(embedded) != 1 {
 		t.Fatal("face absent")
@@ -60,7 +97,10 @@ func TestFontEmbeddingPackageAndReversibleKey(t *testing.T) {
 	if !bytes.Equal(encoded, raw) {
 		t.Fatal("obfuscation key does not round-trip")
 	}
-	rel, _ := p.XML("word/_rels/fontTable.xml.rels")
+	rel, relErr := p.XML("word/_rels/fontTable.xml.rels")
+	if relErr != nil {
+		t.Fatal(relErr)
+	}
 	if !strings.Contains(string(p.Parts["[Content_Types].xml"]), "obfuscatedFont") || len(rel.Root().ChildElements()) != 1 {
 		t.Fatal("font binding missing")
 	}

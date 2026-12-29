@@ -14,7 +14,7 @@ The small `document`, `report` and `publication` packages retain the established
 
 ## Dependency decisions
 
-The initial generated-report vocabulary remains small and unchanged. The broader authoring requirements justify docxgo v2.17.0 rather than another general object model. etree v1.8.1 handles XML trees and x/net v0.65.0 supplies the HTML parser. All are official released modules; no dependency source is copied, patched, rewritten or replaced.
+The initial generated-report vocabulary remains small and unchanged. The broader authoring requirements justify docxgo v2.18.0 rather than another general object model. etree v1.8.1 handles XML trees and x/net v0.65.0 supplies the HTML parser. All are official released modules; no dependency source is copied, patched, rewritten or replaced.
 
 Targeted artifact controls supply features absent from the general API: fixed table grids/physical-cell widths, explicit left/top/black/false overrides, disabled fit-text with no-wrap, soft-break compatibility, unique named bookmarks, numbering and caller-owned new styles in retained templates. New style definitions are serialized through a fresh official upstream document and appended to the retained style part. Existing template definitions are preserved.
 
@@ -26,7 +26,7 @@ Editors and their Native handles share serial mutable ownership. A failed author
 
 The extended package envelope admits at most 64 MiB compressed, 256 MiB uncompressed, 128 MiB per part, and 4096 parts. XML admission permits depth 128, two million elements per part and 256 attributes per element. Output uses the same compressed bound. These are admission limits, not a fixed peak-memory guarantee or a full OOXML schema validator.
 
-New document text is limited to 64 MiB and represented cells to one million. Numeric spelling is limited to 4096 bytes and scientific-exponent magnitude 4096 before big-number expansion. HTML input is UTF-8 and limited to 8 MiB. Template substitution permits 4096 occurrences and preflights the aggregate expanded paragraph text before synchronous replacement. Individual fonts/images are limited to 32 MiB; decoded image dimensions are bounded to 100 million pixels.
+New document text is limited to 64 MiB and represented cells to one million. Numeric spelling is limited to 4096 bytes and scientific-exponent magnitude 4096 before big-number expansion. HTML input is UTF-8 and limited to 8 MiB. Template substitution permits 4096 occurrences and preflights the aggregate expanded paragraph text before synchronous replacement. Template image placement charges each occurrence against the remaining 256 MiB uncompressed package budget before copying any image. Individual fonts/images are limited to 32 MiB; decoded image dimensions are bounded to 100 million pixels.
 
 Cancellation is checked between phases, during traversal and at writer boundaries. Third-party CPU-only serialization/parsing is synchronous. Publication never closes a caller-owned writer. A successful install can precede a cleanup error, so callers must inspect Installed even when an error is returned.
 

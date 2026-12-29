@@ -11,6 +11,29 @@ import (
 	"github.com/marcuoli/go-document-docx/internal/opc"
 )
 
+func TestRelocatedDefinitions(t *testing.T) {
+	for _, kind := range []string{"styles", "numbering"} {
+		p := textPackage(t, "<w:p/>")
+		rel, err := p.Relationships("word/document.xml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range rel.Root().ChildElements() {
+			if strings.HasSuffix(e.SelectAttrValue("Type", ""), "/"+kind) {
+				rel.Root().RemoveChild(e)
+			}
+		}
+		delete(p.Parts, "word/"+kind+".xml")
+		opc.AddRelation(rel, kind, "../defs/custom.xml", "")
+		if err := p.SetXML(opc.RelName("word/document.xml"), rel); err != nil {
+			t.Fatal(err)
+		}
+		p.Parts["defs/custom.xml"] = []byte(`<w:` + kind + ` xmlns:w="` + opc.Word + `"><w:spacing w:beforeLines="1"/></w:` + kind + `>`)
+		if _, err := SetParagraphSpaceBefore(t.Context(), packageBytes(t, p), 40, ""); err == nil || !strings.Contains(err.Error(), "defs/custom.xml") {
+			t.Fatal(kind, err)
+		}
+	}
+}
 func TestSetParagraphSpaceBeforePreservesSelectedContentAndParts(t *testing.T) {
 	pkg := textPackage(t, `<w:p><w:pPr><w:pStyle w:val="Heading1"/><w:keepNext/><w:keepLines/><w:pageBreakBefore/><w:spacing w:before="240" w:after="100" w:afterLines="200" w:afterAutospacing="1" w:line="264" w:lineRule="auto" w:beforeAutospacing="on"/><w:jc w:val="left"/><w:rPr><w:rFonts w:ascii="Arial"/></w:rPr></w:pPr><w:bookmarkStart w:id="7" w:name="retained"/><w:r><w:t>Exact &lt;value&gt; 9007199254740993</w:t></w:r><w:fldSimple w:instr="DATE"><w:r><w:t>Saved date</w:t></w:r></w:fldSimple><w:bookmarkEnd w:id="7"/></w:p>`+
 		`<w:p><w:pPr><w:pStyle w:val="Heading2"/><w:spacing w:before="240"/></w:pPr><w:r><w:t>Unselected</w:t></w:r></w:p>`+
@@ -36,8 +59,14 @@ func TestSetParagraphSpaceBeforePreservesSelectedContentAndParts(t *testing.T) {
 			t.Fatal("unselected part changed", name)
 		}
 	}
-	beforeDoc, _ := pkg.XML("word/document.xml")
-	afterDoc, _ := got.XML("word/document.xml")
+	beforeDoc, beforeDocErr := pkg.XML("word/document.xml")
+	if beforeDocErr != nil {
+		t.Fatal(beforeDocErr)
+	}
+	afterDoc, afterDocErr := got.XML("word/document.xml")
+	if afterDocErr != nil {
+		t.Fatal(afterDocErr)
+	}
 	beforeP, afterP := opc.Elements(beforeDoc.Root(), opc.Word, "p"), opc.Elements(afterDoc.Root(), opc.Word, "p")
 	var values []string
 	for i, p := range afterP {
@@ -97,8 +126,14 @@ func TestSetParagraphSpaceBeforeBoundsAndAliasedNamespace(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			result, _ := opc.Read(t.Context(), out)
-			doc, _ := result.XML("word/document.xml")
+			result, resultErr := opc.Read(t.Context(), out)
+			if resultErr != nil {
+				t.Fatal(resultErr)
+			}
+			doc, docErr := result.XML("word/document.xml")
+			if docErr != nil {
+				t.Fatal(docErr)
+			}
 			nodes := opc.Elements(doc.Root(), opc.Word, "spacing")
 			if len(nodes) != 1 {
 				t.Fatal("spacing duplicated")
@@ -191,8 +226,14 @@ func TestSetParagraphSpaceBeforePreservesLocallyShadowedPrefixes(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			pkg, _ := opc.Read(t.Context(), out)
-			doc, _ := pkg.XML("word/document.xml")
+			pkg, pkgErr := opc.Read(t.Context(), out)
+			if pkgErr != nil {
+				t.Fatal(pkgErr)
+			}
+			doc, docErr := pkg.XML("word/document.xml")
+			if docErr != nil {
+				t.Fatal(docErr)
+			}
 			nodes := opc.Elements(doc.Root(), opc.Word, "spacing")
 			if len(nodes) != 1 {
 				t.Fatal("spacing missing")

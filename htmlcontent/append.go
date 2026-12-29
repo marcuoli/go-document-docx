@@ -22,7 +22,8 @@ type Options struct {
 
 // Append imports headings, prose, inline emphasis/code/links, lists, rules,
 // rectangular tables and caller-resolved images. Script/style/head content is
-// ignored. CSS layout, Jinja and document-specific evidence rules are not inferred.
+// ignored. Links containing images or blocks retain their content without a link.
+// CSS layout, Jinja and document-specific evidence rules are not inferred.
 func Append(ctx context.Context, doc *editing.Document, reader io.Reader, options Options) error {
 	root, err := parse(ctx, reader)
 	if err != nil {
@@ -81,17 +82,44 @@ func Append(ctx context.Context, doc *editing.Document, reader io.Reader, option
 			if err != nil {
 				return err
 			}
-			if err := inline(ctx, p, n, editing.TextStyle{}, options); err != nil {
-				return err
-			}
+			// A nested list interrupts the item. Text after it is a continuation,
+			// not part of the text preceding the nested list or a new numbered item.
 			for c := n.FirstChild; c != nil; c = c.NextSibling {
 				if c.Type == html.ElementNode && (c.Data == "ul" || c.Data == "ol") {
 					if err := block(c, level+1, nil); err != nil {
 						return err
 					}
+					p = nil
+					continue
+				}
+				if c.Type != html.ElementNode && c.Type != html.TextNode {
+					continue
+				}
+				if p == nil {
+					if c.Type == html.TextNode && strings.TrimSpace(c.Data) == "" {
+						continue
+					}
+					p, err = doc.Paragraph("", editing.ParagraphOptions{})
+					if err != nil {
+						return err
+					}
+				}
+				if err := inlineRange(ctx, p, c, c.NextSibling, editing.TextStyle{}, options); err != nil {
+					return err
 				}
 			}
 			return nil
+		case "a":
+			// Native links carry text only. Keep the original block traversal
+			// for wrapped media and blocks so resolvers and layout still run.
+			if !textLink(n) {
+				break
+			}
+			p, err := doc.Paragraph("", editing.ParagraphOptions{})
+			if err != nil {
+				return err
+			}
+			return inlineRange(ctx, p, n, n.NextSibling, editing.TextStyle{}, options)
 		case "p", "pre", "blockquote":
 			p, err := doc.Paragraph("", editing.ParagraphOptions{})
 			if err != nil {
@@ -133,7 +161,10 @@ func Append(ctx context.Context, doc *editing.Document, reader io.Reader, option
 	return block(root, 0, nil)
 }
 func inline(ctx context.Context, p *editing.Paragraph, n *html.Node, style editing.TextStyle, options Options) error {
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
+	return inlineRange(ctx, p, n.FirstChild, nil, style, options)
+}
+func inlineRange(ctx context.Context, p *editing.Paragraph, start, stop *html.Node, style editing.TextStyle, options Options) error {
+	for c := start; c != stop; c = c.NextSibling {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -146,9 +177,11 @@ func inline(ctx context.Context, p *editing.Paragraph, n *html.Node, style editi
 		if c.Type != html.ElementNode {
 			continue
 		}
+		// Direct sublists are handled by block. Lists wrapped in inline
+		// elements have no separate numbering here, but keep their text.
 		next := style
 		switch c.Data {
-		case "script", "style", "ul", "ol":
+		case "script", "style":
 			continue
 		case "strong", "b":
 			next.Bold = new(true)
@@ -167,7 +200,7 @@ func inline(ctx context.Context, p *editing.Paragraph, n *html.Node, style editi
 			continue
 		case "a":
 			target := attr(c, "href")
-			if target == "" {
+			if target == "" || !textLink(c) {
 				if err := inline(ctx, p, c, next, options); err != nil {
 					return err
 				}
@@ -212,4 +245,17 @@ func appendImage(ctx context.Context, p *editing.Paragraph, n *html.Node, option
 		}
 	}
 	return p.Image(data, dimensions[0], dimensions[1])
+}
+
+func textLink(n *html.Node) bool {
+	for child := range n.Descendants() {
+		if child.Type != html.ElementNode {
+			continue
+		}
+		switch child.Data {
+		case "img", "table", "ul", "ol", "p", "div", "blockquote", "pre", "hr", "h1", "h2", "h3", "h4", "h5", "h6":
+			return false
+		}
+	}
+	return true
 }

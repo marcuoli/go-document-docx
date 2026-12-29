@@ -120,31 +120,55 @@ func TestClosingPageRemapsResourcesListsAndBookmarks(t *testing.T) {
 	}
 }
 func TestTemplateImageAndUnsupportedClosingConstruct(t *testing.T) {
-	d, _ := editing.New(report.Defaults())
-	_, _ = d.Paragraph("{{IMAGE}}", editing.ParagraphOptions{})
+	d, err := editing.New(report.Defaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = d.Paragraph("{{IMAGE}}", editing.ParagraphOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	var source bytes.Buffer
 	if err := d.Write(context.Background(), &source); err != nil {
 		t.Fatal(err)
 	}
 	imageData := image.NewRGBA(image.Rect(0, 0, 2, 2))
 	var imageBytes bytes.Buffer
-	_ = png.Encode(&imageBytes, imageData)
+	err = png.Encode(&imageBytes, imageData)
+	if err != nil {
+		t.Fatal(err)
+	}
 	rendered, err := Render(context.Background(), source.Bytes(), nil, Options{Document: report.Defaults(), Images: map[string]Image{"IMAGE": {Data: imageBytes.Bytes(), Width: 720}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, _ := opc.Read(context.Background(), rendered)
+	p, err := opc.Read(context.Background(), rendered)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !strings.Contains(string(p.Parts["word/document.xml"]), "drawing") {
 		t.Fatal("image absent")
 	}
-	bad, _ := opc.Read(context.Background(), source.Bytes())
-	xml, _ := bad.XML("word/document.xml")
+	bad, err := opc.Read(context.Background(), source.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	xml, err := bad.XML("word/document.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
 	body := opc.Child(xml.Root(), opc.Word, "body")
 	body.CreateElement("w:footnoteReference").CreateAttr("w:id", "1")
-	_ = bad.SetXML("word/document.xml", xml)
+	err = bad.SetXML("word/document.xml", xml)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var b bytes.Buffer
-	_ = bad.Write(context.Background(), &b)
-	if _, err := Compose(context.Background(), source.Bytes(), b.Bytes()); err == nil {
+	err = bad.Write(context.Background(), &b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Compose(context.Background(), source.Bytes(), b.Bytes()); err == nil || !strings.Contains(err.Error(), "unsupported closing-page construct footnoteReference") {
 		t.Fatal("unsupported notes silently imported")
 	}
 }

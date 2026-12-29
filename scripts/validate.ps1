@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$GoExecutable = 'go', [switch]$Race, [switch]$Scan)
+param([string]$GoExecutable = 'go', [switch]$Race, [switch]$Scan, [switch]$Standards)
 $ErrorActionPreference = 'Stop'
 $project = Join-Path $(if ($env:DEVELOPMENT_ROOT) { $env:DEVELOPMENT_ROOT } elseif ($env:RUNNER_TEMP) { Join-Path $env:RUNNER_TEMP 'development' } else { 'V:\Development' }) 'go-document-docx'
 $run = [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss')
@@ -21,6 +21,22 @@ try {
     New-Item -ItemType Directory -Path $scratch, $output, $env:GOTMPDIR, $env:GOCACHE, $env:GOMODCACHE -Force | Out-Null
     $env:GOWORK = 'off'; $env:GOTOOLCHAIN = 'local'; $env:GOFLAGS = '-mod=readonly'; $env:CGO_ENABLED = '0'
     if ((& $GoExecutable env GOVERSION) -ne 'go1.27.5') { throw 'Go 1.27.5 is required' }
+    if ($Standards -or $env:GO_STANDARDS_CLI) {
+        $cli = $env:GO_STANDARDS_CLI
+        if (!$cli -or ![IO.Path]::IsPathFullyQualified($cli) -or (Get-FileHash -LiteralPath $cli -Algorithm SHA256).Hash -ne 'C32AA03684226D13A0AB1815650C5874E4CEA585154A9ACF24A5E53C5AA1FC33') {
+            throw 'Set GO_STANDARDS_CLI to the verified v0.3.0 Windows amd64 executable'
+        }
+        $registry = Join-Path (Split-Path -Parent $cli) 'registry.json'
+        if ((Get-FileHash -LiteralPath $registry -Algorithm SHA256).Hash -ne '1514E07F29539D6AF41946C9E0A73712CBF82E28833164D99AD65D28EA7C8A4E') {
+            throw 'Registry checksum mismatch'
+        }
+        foreach ($pkg in @('github.com/marcuoli/go-document-docx/document', 'github.com/marcuoli/go-atomicfile/atomicfile')) {
+            & $cli -registry $registry -owner $pkg | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Ownership check failed for $pkg" }
+        }
+        & $cli -root . -policy .go-standards.json
+        if ($LASTEXITCODE -ne 0) { throw 'Standards validation failed' }
+    }
     $goroot = & $GoExecutable env GOROOT
     $unformatted = @(& (Join-Path $goroot 'bin\gofmt.exe') -l .)
     if ($LASTEXITCODE -ne 0 -or $unformatted.Count) { throw "Formatting required: $unformatted" }

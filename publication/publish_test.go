@@ -13,13 +13,19 @@ import (
 )
 
 func TestAtomicPublicationPreservesPriorDocument(t *testing.T) {
-	d, _ := document.New(report.Defaults())
+	d, dErr := document.New(report.Defaults())
+	if dErr != nil {
+		t.Fatal(dErr)
+	}
 	d.Title("Technical Review")
 	path := filepath.Join(t.TempDir(), "report.docx")
 	if installed, err := publication.Publish(context.Background(), path, false, d); err != nil || !installed {
 		t.Fatalf("publication: %t %v", installed, err)
 	}
-	original, _ := os.ReadFile(path)
+	original, originalErr := os.ReadFile(path)
+	if originalErr != nil {
+		t.Fatal(originalErr)
+	}
 	if installed, err := publication.Publish(context.Background(), path, false, d); err == nil || installed {
 		t.Fatal("existing document replaced without permission")
 	}
@@ -28,7 +34,10 @@ func TestAtomicPublicationPreservesPriorDocument(t *testing.T) {
 	if installed, err := publication.Publish(ctx, path, true, d); !errors.Is(err, context.Canceled) || installed {
 		t.Fatal("cancelled document installed")
 	}
-	bad, _ := document.New(report.Defaults())
+	bad, badErr := document.New(report.Defaults())
+	if badErr != nil {
+		t.Fatal(badErr)
+	}
 	bad.Paragraph("invalid\x00")
 	if installed, err := publication.Publish(context.Background(), path, true, bad); err == nil || installed {
 		t.Fatal("invalid document installed")
@@ -37,11 +46,17 @@ func TestAtomicPublicationPreservesPriorDocument(t *testing.T) {
 	if installed, err := publication.Publish(context.Background(), path, true, &zero); err == nil || installed {
 		t.Fatal("zero-value document installed")
 	}
-	after, _ := os.ReadFile(path)
+	after, afterErr := os.ReadFile(path)
+	if afterErr != nil {
+		t.Fatal(afterErr)
+	}
 	if string(after) != string(original) {
 		t.Fatal("failed writes changed prior document")
 	}
-	entries, _ := os.ReadDir(filepath.Dir(path))
+	entries, entriesErr := os.ReadDir(filepath.Dir(path))
+	if entriesErr != nil {
+		t.Fatal(entriesErr)
+	}
 	if len(entries) != 1 {
 		t.Fatal("staging files leaked")
 	}

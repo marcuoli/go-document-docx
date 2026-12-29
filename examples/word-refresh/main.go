@@ -4,9 +4,10 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
+
 	"github.com/marcuoli/go-document-docx/publication"
 	"github.com/marcuoli/go-document-docx/word"
-	"os"
 )
 
 func main() {

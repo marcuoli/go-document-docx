@@ -3,6 +3,7 @@ package opc
 import (
 	"archive/zip"
 	"bytes"
+	"math"
 	"strings"
 	"testing"
 )
@@ -34,6 +35,7 @@ func TestReadRejectsDuplicateAndTraversal(t *testing.T) {
 		t.Fatal("positive control rejected", err)
 	}
 	for _, tc := range []struct{ name, extra, want string }{
+		{"dot", ".", "invalid package part name"}, {"parent", "..", "invalid package part name"}, {"case", "WORD/Document.xml", "duplicate package part"},
 		{"traversal", "../escape", "invalid package part name"},
 		{"duplicate", "word/document.xml", "duplicate package part"},
 	} {
@@ -42,6 +44,22 @@ func TestReadRejectsDuplicateAndTraversal(t *testing.T) {
 				t.Fatal("wrong admission result", err)
 			}
 		})
+	}
+}
+func TestRejectEscapingTargetsAndIDWrap(t *testing.T) {
+	for _, target := range []string{"../..", "../../", "//external"} {
+		if _, err := Resolve("word/document.xml", target); err == nil {
+			t.Errorf("accepted %q", target)
+		}
+	}
+	n := math.MaxInt - 1
+	if NextID(&n) != nil || n != math.MaxInt || NextID(&n) == nil || n != math.MaxInt {
+		t.Fatal(n)
+	}
+	p := Package{Parts: map[string][]byte{"word/FONT": nil, "word/font": nil}}
+	var b bytes.Buffer
+	if !p.HasPart("Word/Font") || p.Write(t.Context(), &b) == nil || b.Len() != 0 {
+		t.Fatal("aliased output")
 	}
 }
 func TestNamespaceHelpersAndEntityRejection(t *testing.T) {

@@ -12,6 +12,23 @@ import (
 	"github.com/marcuoli/go-document-docx/publication"
 )
 
+type chunkWriter func([]byte) (int, error)
+
+func (f chunkWriter) Write(b []byte) (int, error) { return f(b) }
+func TestFieldOutputCancellationAndShortWrite(t *testing.T) {
+	s := updatedSource{source: publication.FromBytes(make([]byte, 128<<10)), options: Options{TemporaryDirectory: t.TempDir()}, refresh: func(context.Context, string) error { return nil }}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	n := 0
+	err := s.Write(ctx, chunkWriter(func(p []byte) (int, error) { n += len(p); cancel(); return len(p), nil }))
+	if !errors.Is(err, context.Canceled) || n == 0 || n >= 128<<10 {
+		t.Fatal(n, err)
+	}
+	if err := s.Write(t.Context(), chunkWriter(func(p []byte) (int, error) { return len(p) - 1, nil })); !errors.Is(err, io.ErrShortWrite) {
+		t.Fatal(err)
+	}
+}
+
 type sourceFunc func(context.Context, io.Writer) error
 
 func (f sourceFunc) Write(ctx context.Context, w io.Writer) error { return f(ctx, w) }

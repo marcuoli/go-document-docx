@@ -98,7 +98,11 @@ func FormatParagraphs(ctx context.Context, input []byte, styles map[string]Parag
 		if !checkedDefinitions {
 			// A direct twip value must not silently lose to inherited line units.
 			// Reject these definitions rather than alter shared styles/numbering.
-			for _, part := range []string{"word/styles.xml", "word/numbering.xml"} {
+			for _, kind := range []string{"styles", "numbering"} {
+				part, err := pkg.DocumentPart(kind, "word/"+kind+".xml")
+				if err != nil {
+					return nil, err
+				}
 				if _, ok := pkg.Parts[part]; !ok {
 					continue
 				}

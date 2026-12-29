@@ -1,18 +1,18 @@
 package editing_test
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"strings"
 	"testing"
 
-	"archive/zip"
 	"github.com/marcuoli/go-document-docx/editing"
 	"github.com/marcuoli/go-document-docx/internal/opc"
 	"github.com/marcuoli/go-document-docx/report"
 	"github.com/marcuoli/go-document-docx/tabledata"
-	"io"
 )
 
 func parts(t *testing.T, data []byte) map[string]string {

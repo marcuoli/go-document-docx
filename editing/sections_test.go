@@ -14,8 +14,13 @@ import (
 )
 
 func TestSectionsKeepGeometryAndHeaderInheritance(t *testing.T) {
-	d, _ := editing.New(report.Defaults())
-	_, _ = d.Normal("First section")
+	d, dErr := editing.New(report.Defaults())
+	if dErr != nil {
+		t.Fatal(dErr)
+	}
+	if _, err := d.Normal("First section"); err != nil {
+		t.Fatal(err)
+	}
 	values := tabledata.Data{Headers: []string{"Key", "Value"}, Rows: [][]string{{"one", "9007199254740993"}}}
 	if _, err := d.Table(values, editing.TableOptions{CapWidth: 31680}); err != nil {
 		t.Fatal(err)
@@ -48,7 +53,10 @@ func TestSectionsKeepGeometryAndHeaderInheritance(t *testing.T) {
 	if len(enumeration.HeadersAll()) != beforeHeaders || len(enumeration.FootersAll()) != beforeFooters {
 		t.Fatal("read-only validation created headers/footers")
 	}
-	p, _ := opc.Read(context.Background(), b.Bytes())
+	p, pErr := opc.Read(context.Background(), b.Bytes())
+	if pErr != nil {
+		t.Fatal(pErr)
+	}
 	xml, err := p.XML("word/document.xml")
 	if err != nil {
 		t.Fatal(err)

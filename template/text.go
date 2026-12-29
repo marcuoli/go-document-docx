@@ -124,50 +124,28 @@ func RenderTextWithOptions(ctx context.Context, input []byte, values map[string]
 				return nil, fmt.Errorf("template exceeds 4096 placeholders")
 			}
 			length := len(text)
-			// Reverse splicing keeps original byte offsets valid, including Unicode and
-			// several placeholders sharing a run. Inserted values are never rescanned.
-			for i := len(matches) - 1; i >= 0; i-- {
-				m := matches[i]
+			for _, m := range matches {
+				length -= m[1] - m[0]
+			}
+			if length > 64<<20-textBytes {
+				return nil, fmt.Errorf("template output text exceeds 64 MiB")
+			}
+			for _, m := range matches {
 				key := text[m[2]:m[3]]
 				value, ok := values[key]
 				if !ok {
 					return nil, fmt.Errorf("missing template key %q", key)
 				}
-				first, last := -1, -1
-				for j, leaf := range leaves {
-					if leaf.end > m[0] && leaf.start < m[1] {
-						if leaf.forbidden {
-							return nil, fmt.Errorf("template placeholder is in field/revision text")
-						}
-						if first < 0 {
-							first = j
-						}
-						last = j
-					}
-				}
-				if first < 0 || last < 0 || leaves[first].segment != leaves[last].segment {
-					return nil, fmt.Errorf("template placeholder crosses a non-text boundary")
-				}
-				a, b := leaves[first], leaves[last]
-				prefix := a.node.Text()[:m[0]-a.start]
-				suffix := b.node.Text()[m[1]-b.start:]
-				if first == last {
-					setInline(a.node, prefix+value+suffix)
-				} else {
-					setInline(a.node, prefix+value)
-					for j := first + 1; j < last; j++ {
-						setInline(leaves[j].node, "")
-					}
-					setInline(b.node, suffix)
-				}
-				length += len(value) - (m[1] - m[0])
-				if length > 64<<20 {
+				if len(value) > 64<<20-textBytes-length {
 					return nil, fmt.Errorf("template output text exceeds 64 MiB")
 				}
-				changed = true
+				length += len(value)
 			}
-			if length > 64<<20-textBytes {
-				return nil, fmt.Errorf("template output text exceeds 64 MiB")
+			if len(matches) > 0 {
+				if err := replaceInline(ctx, text, leaves, matches, values); err != nil {
+					return nil, err
+				}
+				changed = true
 			}
 			textBytes += length
 		}
@@ -183,6 +161,49 @@ func RenderTextWithOptions(ctx context.Context, input []byte, values map[string]
 	}
 	return out.Bytes(), nil
 }
+
+// Walk original offsets once. A replacement belongs to the first run it
+// touches. Flush each affected run once, keeping later literal text in place.
+func replaceInline(ctx context.Context, text string, leaves []textLeaf, matches [][]int, values map[string]string) error {
+	next, consumed := 0, 0
+	segment := 0
+	for _, leaf := range leaves {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if leaf.start == leaf.end {
+			continue
+		}
+		pos := leaf.start
+		var b strings.Builder
+		if consumed > pos {
+			if leaf.forbidden || leaf.segment != segment {
+				return fmt.Errorf("template placeholder crosses a non-text boundary")
+			}
+			pos = consumed
+		}
+		for next < len(matches) && matches[next][0] < leaf.end {
+			if leaf.forbidden {
+				return fmt.Errorf("template placeholder is in field/revision text")
+			}
+			m := matches[next]
+			next++
+			b.WriteString(text[pos:m[0]])
+			b.WriteString(values[text[m[2]:m[3]]])
+			segment, consumed = leaf.segment, m[1]
+			pos = consumed
+		}
+		if pos == leaf.start {
+			continue
+		}
+		if pos < leaf.end {
+			b.WriteString(text[pos:leaf.end])
+		}
+		setInline(leaf.node, b.String())
+	}
+	return nil
+}
+
 func templateSyntax(text string) bool {
 	return strings.Contains(text, "{{") || strings.Contains(text, "{%") || strings.Contains(text, "{#")
 }

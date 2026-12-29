@@ -32,11 +32,17 @@ func TestCommittedReceiptAndFailedSourcePreserveDestination(t *testing.T) {
 	if !errors.Is(err, failure) || receipt.Installed || receipt.Size != 0 || receipt.SHA512 != "" {
 		t.Fatal(receipt, err)
 	}
-	got, _ := os.ReadFile(path)
+	got, gotErr := os.ReadFile(path)
+	if gotErr != nil {
+		t.Fatal(gotErr)
+	}
 	if string(got) != string(payload) {
 		t.Fatal("destination replaced on failure")
 	}
-	files, _ := os.ReadDir(filepath.Dir(path))
+	files, filesErr := os.ReadDir(filepath.Dir(path))
+	if filesErr != nil {
+		t.Fatal(filesErr)
+	}
 	if len(files) != 1 {
 		t.Fatal("staging leaked", files)
 	}
