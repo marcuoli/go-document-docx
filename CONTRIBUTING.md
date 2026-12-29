@@ -11,13 +11,19 @@ Place comments beside non-obvious decisions and explain the concrete problem and
 ## Maintainer architecture validation
 
 Run the standards check before integration. Set GO_STANDARDS_CLI to the
-absolute path of the private go-standards v0.1.0 executable for your host.
+absolute path of the private go-standards v0.3.0 executable for your host.
 Run scripts/validate.ps1 -Standards on Windows amd64 or
 bash scripts/validate.sh --standards on Linux amd64. Both verify the pinned
 binary digest before scanning .go-standards.json. An absent required tool,
 wrong binary or scanner failure stops validation. Setting the path also
 enables the check without the flag. Public builds remain independent of
 the private executable.
+
+Install the matching private `registry.json` beside the executable in a
+trusted read-only directory. The gate checks its SHA-256 and requires exact
+entries for `document`, `atomicfile`. Keep the inventory
+outside the repository. Verify API compatibility at the pinned SDK version
+separately.
 
 Production rules cover comments, dot imports, successful explicit exits,
 module replacements, offline operation, consumer imports, desktop automation
