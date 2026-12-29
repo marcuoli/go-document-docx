@@ -3,14 +3,17 @@ package main
 
 import (
 	"context"
-	"github.com/marcuoli/go-document-docx/formatting"
 	"io"
 	"log"
 	"os"
+
+	"github.com/marcuoli/go-document-docx/formatting"
 )
 
 func main() {
-	input, err := io.ReadAll(os.Stdin)
+	// Read one byte beyond the package limit so the formatter rejects oversized input.
+	const maxInput = 64 << 20
+	input, err := io.ReadAll(io.LimitReader(os.Stdin, maxInput+1))
 	if err != nil {
 		log.Fatal(err)
 	}
