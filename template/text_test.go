@@ -10,7 +10,7 @@ import (
 	"github.com/marcuoli/go-document-docx/internal/opc"
 )
 
-func textPackage(t *testing.T, body string) *opc.Package {
+func textPackage(t testing.TB, body string) *opc.Package {
 	t.Helper()
 	p := blankPackage(t, "Original")
 	p.Parts["word/document.xml"] = []byte("<w:document xmlns:w=\"" + opc.Word + "\" xmlns:r=\"" + opc.Office + "\" xmlns:v=\"urn:schemas-microsoft-com:vml\"><w:body>" + body + "<w:sectPr/></w:body></w:document>")
