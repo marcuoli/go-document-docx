@@ -307,6 +307,8 @@ Caption indexes use TOC fields too. Refreshing TablesOfFigures alongside TablesO
 
 ## Optional spacing at composition boundaries
 
+Use [template.ComposeParts](examples/compose-parts/main.go) for a main document and 1 to 32 ordered imports. Set each FormattedPart's Styles before its style IDs are remapped. Nil skips formatting and an empty non-nil map is invalid. Each import has its own ComposeOptions. The call retains the admitted main tree, checks intermediate byte budgets with a discard writer, and returns only the final archive. Inputs must remain read-only during the call. Use publication.Save for atomic installation after success.
+
 Compose keeps its existing signature and retains main-document tail spacing. ComposeWithOptions accepts ComposeOptions{TrimTrailingSpacing: true} to omit trailing formatting-only paragraphs immediately before the imported-page boundary. This prevents empty padding paragraphs from spilling onto a blank page after a variable-length contents page. Explicit page/section properties, runs, bookmarks, drawings and unrecognized content are retained. Inherited paragraph-style pagination is not inspected; opt in only when the main template's tail is layout padding. Neither source byte slice is changed.
 
 ## Per-table font size

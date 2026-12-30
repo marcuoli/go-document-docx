@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compose individually formatted documents in one operation with template.ComposeParts (#98).
+
 - Apply per-style spacing and alignment together with formatting.FormatParagraphs (#91).
 
 - Share numbering ID discovery and ordered XML insertion across editing and template composition (#94).

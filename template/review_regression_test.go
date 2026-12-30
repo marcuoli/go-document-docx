@@ -16,7 +16,7 @@ import (
 	docx "github.com/mmonterroca/docxgo/v2"
 )
 
-func blankPackage(t *testing.T, text string) *opc.Package {
+func blankPackage(t testing.TB, text string) *opc.Package {
 	t.Helper()
 	d, dErr := editing.New(report.Defaults())
 	if dErr != nil {
@@ -35,7 +35,7 @@ func blankPackage(t *testing.T, text string) *opc.Package {
 	}
 	return p
 }
-func packageBytes(t *testing.T, p *opc.Package) []byte {
+func packageBytes(t testing.TB, p *opc.Package) []byte {
 	t.Helper()
 	var b bytes.Buffer
 	if err := p.Write(context.Background(), &b); err != nil {

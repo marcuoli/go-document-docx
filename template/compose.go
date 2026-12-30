@@ -58,38 +58,45 @@ func ComposeWithOptions(ctx context.Context, main, closing []byte, options Compo
 	if err != nil {
 		return nil, err
 	}
+	if err := appendPart(ctx, dest, source, master, extra, options); err != nil {
+		return nil, err
+	}
+	return writeComposition(ctx, dest)
+}
+
+func appendPart(ctx context.Context, dest, source *opc.Package, master, extra *etree.Document, options ComposeOptions) error {
 	body := opc.Child(master.Root(), opc.Word, "body")
 	other := opc.Child(extra.Root(), opc.Word, "body")
 	if body == nil || other == nil {
-		return nil, fmt.Errorf("missing document body")
+		return fmt.Errorf("missing document body")
 	}
 	for _, tag := range []string{"footnoteReference", "endnoteReference", "commentReference", "commentRangeStart", "commentRangeEnd", "altChunk", "ins", "del", "moveFrom", "moveTo"} {
 		if len(opc.Elements(other, opc.Word, tag)) > 0 {
-			return nil, fmt.Errorf("unsupported closing-page construct %s", tag)
+			return fmt.Errorf("unsupported closing-page construct %s", tag)
 		}
 	}
 	sections := opc.Elements(other, opc.Word, "sectPr")
 	for _, s := range sections {
 		if s.Parent() != other {
-			return nil, fmt.Errorf("closing-page section breaks are unsupported")
+			return fmt.Errorf("closing-page section breaks are unsupported")
 		}
 	}
 	if err := checkComplexFields(other); err != nil {
-		return nil, err
+		return err
 	}
 	for _, e := range opc.Elements(other, opc.Word, "instrText") {
 		if referenceField(e.Text()) {
-			return nil, fmt.Errorf("closing-page reference fields are unsupported")
+			return fmt.Errorf("closing-page reference fields are unsupported")
 		}
 	}
 	for _, e := range opc.Elements(other, opc.Word, "fldSimple") {
 		if referenceField(opc.Attr(e, opc.Word, "instr")) {
-			return nil, fmt.Errorf("closing-page reference fields are unsupported")
+			return fmt.Errorf("closing-page reference fields are unsupported")
 		}
 	}
 	stylesPart, err := dest.DocumentPart("styles", "word/styles.xml")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	prefix := ""
 	for i := 1; ; i++ {
@@ -107,26 +114,26 @@ func ComposeWithOptions(ctx context.Context, main, closing []byte, options Compo
 	}
 	merger := &composer{ctx: ctx, source: source, dest: dest, prefix: prefix, imported: map[string]string{}, styleIDs: map[string]string{}, numIDs: map[string]string{}, abstractIDs: map[string]string{}}
 	if err := merger.shared(); err != nil {
-		return nil, err
+		return err
 	}
 	relations, err := dest.Relationships("word/document.xml")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	srcRels, err := source.Relationships("word/document.xml")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	ids, err := merger.relationships("word/document.xml", "word/document.xml", srcRels, relations, true)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	names := map[string]bool{}
 	maxID := 0
 	for _, e := range opc.Elements(master.Root(), opc.Word, "bookmarkStart") {
 		key := navigation.BookmarkKey(opc.Attr(e, opc.Word, "name"))
 		if names[key] {
-			return nil, fmt.Errorf("duplicate main bookmark name")
+			return fmt.Errorf("duplicate main bookmark name")
 		}
 		names[key] = true
 	}
@@ -134,7 +141,7 @@ func ComposeWithOptions(ctx context.Context, main, closing []byte, options Compo
 		for _, e := range opc.Elements(master.Root(), opc.Word, tag) {
 			n, err := strconv.Atoi(opc.Attr(e, opc.Word, "id"))
 			if err != nil {
-				return nil, err
+				return err
 			}
 			maxID = max(maxID, n)
 		}
@@ -144,10 +151,10 @@ func ComposeWithOptions(ctx context.Context, main, closing []byte, options Compo
 	for _, e := range opc.Elements(other, opc.Word, "bookmarkStart") {
 		oldID, oldName := opc.Attr(e, opc.Word, "id"), opc.Attr(e, opc.Word, "name")
 		if oldID == "" || oldName == "" || bookmarkIDs[oldID] != "" || bookmarkNames[navigation.BookmarkKey(oldName)] != "" {
-			return nil, fmt.Errorf("invalid closing bookmark")
+			return fmt.Errorf("invalid closing bookmark")
 		}
 		if err := opc.NextID(&maxID); err != nil {
-			return nil, err
+			return err
 		}
 		bookmarkIDs[oldID] = strconv.Itoa(maxID)
 		name := oldName
@@ -162,7 +169,7 @@ func ComposeWithOptions(ctx context.Context, main, closing []byte, options Compo
 		fallbackID = max(fallbackID, maxID)
 		for len(name) > 40 || names[navigation.BookmarkKey(name)] {
 			if err := ctx.Err(); err != nil {
-				return nil, err
+				return err
 			}
 			switch {
 			case tipBookmark:
@@ -173,7 +180,7 @@ func ComposeWithOptions(ctx context.Context, main, closing []byte, options Compo
 				name = fmt.Sprintf("%sbookmark_%d", prefix, fallbackID)
 			}
 			if err := opc.NextID(&fallbackID); err != nil {
-				return nil, err
+				return err
 			}
 		}
 		names[navigation.BookmarkKey(name)] = true
@@ -199,7 +206,7 @@ func ComposeWithOptions(ctx context.Context, main, closing []byte, options Compo
 				if a.NamespaceURI() == opc.Office && (a.Key == "id" || a.Key == "embed" || a.Key == "link") {
 					target, ok := ids[a.Value]
 					if !ok {
-						return nil, fmt.Errorf("unmapped closing relationship")
+						return fmt.Errorf("unmapped closing relationship")
 					}
 					e.Attr[i].Value = target
 				}
@@ -209,7 +216,7 @@ func ComposeWithOptions(ctx context.Context, main, closing []byte, options Compo
 					old := opc.Attr(e, opc.Word, "id")
 					replacement, ok := bookmarkIDs[old]
 					if !ok {
-						return nil, fmt.Errorf("unpaired closing bookmark")
+						return fmt.Errorf("unpaired closing bookmark")
 					}
 					setAttr(e, opc.Word, "id", replacement)
 				}
@@ -240,7 +247,7 @@ func ComposeWithOptions(ctx context.Context, main, closing []byte, options Compo
 			}
 			if e.Tag == "docPr" || e.Tag == "cNvPr" {
 				if err := opc.NextID(&drawingID); err != nil {
-					return nil, err
+					return err
 				}
 				e.CreateAttr("id", strconv.Itoa(drawingID))
 			}
@@ -249,7 +256,7 @@ func ComposeWithOptions(ctx context.Context, main, closing []byte, options Compo
 	}
 	if options.TrimTrailingSpacing {
 		if err := trimTrailingSpacing(ctx, body); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	// A body-level sectPr must remain last. The page break and imported body precede it.
@@ -259,7 +266,7 @@ func ComposeWithOptions(ctx context.Context, main, closing []byte, options Compo
 	}
 	if options.OmitClosingRunningBands {
 		if err := separateClosingSection(dest, body, opc.Child(body, opc.Word, "sectPr"), relations, prefix); err != nil {
-			return nil, err
+			return err
 		}
 		position = opc.Child(body, opc.Word, "sectPr").Index()
 	} else {
@@ -288,12 +295,16 @@ func ComposeWithOptions(ctx context.Context, main, closing []byte, options Compo
 		body.InsertChildAt(position, child)
 		position++
 	}
-	if err := dest.SetXML("word/document.xml", master); err != nil {
-		return nil, err
+	if err := dest.SetXMLContext(ctx, "word/document.xml", master); err != nil {
+		return err
 	}
-	if err := dest.SetXML(opc.RelName("word/document.xml"), relations); err != nil {
-		return nil, err
+	if err := dest.SetXMLContext(ctx, opc.RelName("word/document.xml"), relations); err != nil {
+		return err
 	}
+	return nil
+}
+
+func writeComposition(ctx context.Context, dest *opc.Package) ([]byte, error) {
 	var output bytes.Buffer
 	if err := dest.Write(ctx, &output); err != nil {
 		return nil, err
